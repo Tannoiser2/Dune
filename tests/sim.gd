@@ -17,10 +17,11 @@ func _init() -> void:
 			var gioc := []
 			for k in conf[1]:
 				Dati.ix = p % 2 == 1
+				Dati.imm = p % 3 != 0
 				var ld: Array = Dati.ordine_leader()
 				gioc.append({"nome": "G%d" % (k + 1), "leader": ld[(p + k * 3) % ld.size()]})
 			var diff: String = Dati.DIFFICOLTA.keys()[p % 4]
-			var m := Motore.nuova({"modo": conf[0], "giocatori": gioc, "rivali": ["memnon", "rabban"] if p % 2 == 0 else (["rhombur", "hundro"] if p % 4 == 1 else ["leto", "barone"]), "difficolta": diff, "seme": 1000 + p * 7 + conf[1], "ix": p % 2 == 1})
+			var m := Motore.nuova({"modo": conf[0], "giocatori": gioc, "rivali": ["memnon", "rabban"] if p % 2 == 0 else (["rhombur", "hundro"] if p % 4 == 1 else ["leto", "barone"]), "difficolta": diff, "seme": 1000 + p * 7 + conf[1], "ix": p % 2 == 1, "imm": p % 3 != 0})
 			var rng := RandomNumberGenerator.new()
 			rng.seed = p * 31 + conf[1]
 			var passi := 0
@@ -55,7 +56,7 @@ func _init() -> void:
 				if g["cor_scorta"] + g["cor_guarn"] + g["cor_conf"] + su_caselle != 2:
 					print("ERRORE corazzate: ", g["nome"], " ", g["cor_scorta"], g["cor_guarn"], g["cor_conf"], su_caselle)
 					errori += 1
-				if g["scorta"] + g["guarn"] + g["conf"] + g["negoziatori"] != 12:
+				if g["scorta"] + g["guarn"] + g["conf"] + g["negoziatori"] + g["esemplari"] != 12:
 					print("ERRORE truppe: ", g["nome"], " ", g["scorta"], " ", g["guarn"], " ", g["conf"])
 					errori += 1
 				for r in ["solari", "spezia", "acqua", "pv"]:
@@ -68,7 +69,8 @@ func _init() -> void:
 			vittorie["umano" if m.S["G"][cl[0]]["tipo"] == "umano" else "rivale"] += 1
 	print("partite finite: %d, round medi: %.1f, vittorie: %s, errori: %d" % [conta, float(somma_round) / max(1, conta), vittorie, errori])
 	Dati.ix = true
-	assert(Dati.mazzo_intrighi().size() == 57)
-	assert(Dati.mazzo_impero().size() == 103)
+	Dati.imm = true
+	assert(Dati.mazzo_intrighi().size() == 73)
+	assert(Dati.mazzo_impero().size() == 133)
 	print("mazzi: impero %d, intrighi %d, hagal solitario %d, hagal due %d" % [Dati.mazzo_impero().size(), Dati.mazzo_intrighi().size(), Dati.mazzo_hagal(1).size(), Dati.mazzo_hagal(2).size()])
 	quit(1 if errori > 0 else 0)

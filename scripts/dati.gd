@@ -236,12 +236,20 @@ const DIFFICOLTA := {
 
 ## true quando la partita usa l'espansione Ascesa di Ix (lo imposta il Motore)
 static var ix := false
+## true quando la partita usa l'espansione Immortalità
+static var imm := false
 
 static func carta(id: String) -> Dictionary:
 	if IMPERO.has(id):
 		return IMPERO[id]
 	if DatiIx.IMPERO.has(id):
 		return DatiIx.IMPERO[id]
+	if DatiImm.IMPERO.has(id):
+		return DatiImm.IMPERO[id]
+	if DatiImm.TLEILAXU.has(id):
+		return DatiImm.TLEILAXU[id]
+	if id == "sperimentazione":
+		return DatiImm.SPERIMENTAZIONE
 	return ALTRE.get(id, {})
 
 static func file_carta(id: String) -> String:
@@ -249,14 +257,24 @@ static func file_carta(id: String) -> String:
 		return "res://assets/img/carte/imp_%02d.webp" % IMPERO[id]["img"]
 	if DatiIx.IMPERO.has(id):
 		return "res://assets/img/ix/%s.webp" % DatiIx.IMPERO[id]["f"]
+	if DatiImm.IMPERO.has(id) or DatiImm.TLEILAXU.has(id):
+		return "res://assets/img/imm/%s.webp" % carta(id)["f"]
+	if id == "sperimentazione":
+		return "res://assets/img/imm/sperimentazione.webp"
+	if id == "forze":
+		return DatiImm.FILE_FORZE
 	return "res://assets/img/carte/%s.webp" % ALTRE[id]["file"]
 
 static func intrigo(id: String) -> Dictionary:
-	return INTRIGHI[id] if INTRIGHI.has(id) else DatiIx.INTRIGHI[id]
+	if INTRIGHI.has(id):
+		return INTRIGHI[id]
+	return DatiIx.INTRIGHI[id] if DatiIx.INTRIGHI.has(id) else DatiImm.INTRIGHI[id]
 
 static func file_intrigo(id: String) -> String:
 	if INTRIGHI.has(id):
 		return "res://assets/img/carte/int_%02d.webp" % INTRIGHI[id]["img"]
+	if DatiImm.INTRIGHI.has(id):
+		return "res://assets/img/imm/%s.webp" % DatiImm.INTRIGHI[id]["f"]
 	return "res://assets/img/ix/int_%02d.webp" % DatiIx.INTRIGHI[id]["f"]
 
 static func conflitto(id: String) -> Dictionary:
@@ -269,11 +287,15 @@ static func file_conflitto(id: String) -> String:
 
 ## Carte Hagal: indici da 100 in su = carte di Ix
 static func hagal(i: int) -> Dictionary:
+	if i >= 200:
+		return DatiImm.HAGAL[i - 200]
 	return HAGAL[i] if i < 100 else DatiIx.HAGAL[i - 100]
 
 static func file_hagal(i: int) -> String:
 	if i < 100:
 		return "res://assets/img/carte/hag_%02d.webp" % HAGAL[i]["img"]
+	if i >= 200:
+		return "res://assets/img/imm/hag_%02d.webp" % DatiImm.HAGAL[i - 200]["f"]
 	return "res://assets/img/ix/hag_%02d.webp" % DatiIx.HAGAL[i - 100]["f"]
 
 static func leader_esiste(id: String) -> bool:
@@ -296,6 +318,10 @@ static func casella(c: String) -> Dictionary:
 	if ix and DatiIx.SPOSTA.has(c):
 		var d: Dictionary = CASELLE[c].duplicate()
 		d["pos"] = DatiIx.SPOSTA[c]
+		return d
+	if imm and c == "stazione":
+		var d: Dictionary = CASELLE[c].duplicate()
+		d["fx"] = [["pesca", 2], ["ricerca"]]
 		return d
 	return CASELLE[c]
 
@@ -321,6 +347,10 @@ static func mazzo_impero() -> Array:
 		for id in DatiIx.IMPERO:
 			for i in DatiIx.IMPERO[id].get("n", 1):
 				m.append(id)
+	if imm:
+		for id in DatiImm.IMPERO:
+			for i in DatiImm.IMPERO[id].get("n", 1):
+				m.append(id)
 	return m
 
 static func mazzo_intrighi() -> Array:
@@ -330,6 +360,10 @@ static func mazzo_intrighi() -> Array:
 			m.append(id)
 	if ix:
 		m += DatiIx.INTRIGHI.keys()
+	if imm:
+		for id in DatiImm.INTRIGHI:
+			for i in DatiImm.INTRIGHI[id].get("n", 1):
+				m.append(id)
 	return m
 
 static func conflitti_per_livello() -> Dictionary:
@@ -350,6 +384,8 @@ static func mazzo_hagal(umani: int) -> Array:
 			continue
 		if ix and h["c"] in ["oratoria", "radunare"]:
 			continue
+		if imm and umani == 1 and h["c"] == "carthag":
+			continue
 		for k in h.get("n", 1):
 			m.append(i)
 	if ix:
@@ -359,4 +395,7 @@ static func mazzo_hagal(umani: int) -> Array:
 				continue
 			for k in h.get("n", 1):
 				m.append(100 + i)
+	if imm and umani == 1:
+		for i in DatiImm.HAGAL.size():
+			m.append(200 + i)
 	return m
