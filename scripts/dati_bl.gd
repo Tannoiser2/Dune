@@ -1,0 +1,149 @@
+class_name DatiBl
+## Espansione «Bloodlines» giocata con Dune: Imperium (gioco base), come indica il suo regolamento:
+## Comandanti Sardaukar con le loro Abilità, 18 carte Impero, 10 Intrighi, 5 Leader.
+## Restano fuori i componenti che richiedono Uprising (spie, vermi, contratti CHOAM) e il Modulo Tecnologia.
+## Nuove istruzioni: ["comando",[effetti]] (Rivelazione con 6 o più persuasione), ["combatti"] (schiera come su una casella di Combattimento)
+
+## Caselle che ospitano un Comandante a inizio partita (la sesta solo in 4 giocatori)
+const CASELLE_SARD := ["cospirazione", "ricchezza", "viaggi", "consiglio", "radunare", "oratoria"]
+const CASELLE_SARD_IX := ["cospirazione", "ricchezza", "viaggi", "consiglio", "cantiere", "negoziato"]
+
+## Abilità dei Comandanti (2 copie ciascuna): valgono finché hai almeno un Comandante nel Conflitto, una volta per round
+const ABILITA := {
+	"carismatico": {"nome": "Carismatico", "testo": "Turno di Rivelazione: 1 persuasione."},
+	"scaltro": {"nome": "Scaltro", "testo": "Se hai un Agente su una casella Landsraad: 2 spade."},
+	"disperato": {"nome": "Disperato", "testo": "Turno di Rivelazione: puoi eliminare questa Abilità per 3 spade."},
+	"leale": {"nome": "Leale", "testo": "Con 3 influenza presso l'Imperatore: 2 spade."},
+	"determinato": {"nome": "Determinato", "testo": "Turno di Rivelazione: 1 spezia."},
+	"tenace": {"nome": "Tenace", "testo": "Turno di Rivelazione: recluta 1 truppa."},
+}
+
+const CASELLA_TUEK := {"nome": "Sietch di Tuek", "ic": "spezia", "fx": [["oppure", [["spezia", 1]], [["pesca", 1]]], ["sp", "tuek_bonus"]], "comb": true, "creatore": 0, "pos": [0.42, 1.075]}
+
+const IMPERO := {
+	"tattiche_disturbo": {"nome": "Tattiche di Disturbo", "costo": 2, "fz": ["fremen"], "ic": ["fremen", "spezia"], "ag": [["sp", "ritira_nemico"]], "riv": [["pers", 1], ["sp", "elimina_per_combattere"]], "f": "imp_00"},
+	"litania": {"nome": "Litania contro la Paura", "costo": 3, "fz": ["bg"], "ic": [], "litania": true, "riv": [["pers", 2]], "f": "imp_01"},
+	"centro_comando": {"nome": "Centro di Comando", "costo": 3, "fz": ["imp"], "ic": ["imp", "citta"], "ag": [["se", "infl:imp:2", [["truppe", 1]]]], "riv": [["pers", 1], ["sp", "ritira2_pers"]], "f": "imp_02"},
+	"magniloquenza": {"nome": "Magniloquenza", "costo": 1, "fz": ["imp"], "ic": ["land"], "riv": [["pers", 1], ["comando", [["solari", 3], ["sp", "elimina_rivelata"]]]], "f": "imp_03"},
+	"io_credo": {"nome": "Io Credo", "costo": 3, "fz": ["fremen"], "ic": ["fremen", "citta"], "ag": [["scarta_per", 1, [["pesca", 1]]]], "riv": [["pers", 1], ["comando", [["truppe", 2]]]], "f": "imp_04"},
+	"miracolo": {"nome": "Miracolo Costruito", "costo": 3, "fz": ["bg"], "ic": ["fremen", "spezia"], "ag": [["scarta_per", 1, [["acqua", 1]]]], "riv": [["pers", 1], ["comando", [["sp", "miracolo"]]]], "f": "imp_05"},
+	"nave_trono": {"nome": "Nave del Trono Imperiale", "costo": 7, "fz": ["imp"], "ic": ["imp", "gilda", "bg", "land", "citta", "spezia"], "acq": [["infl", "imp"]], "ag": [["intrigo", 1]], "riv": [["pers", 2], ["se", "guarnigione4", [["pers", 1], ["solari", 3]]]], "f": "imp_06"},
+	"stendardo": {"nome": "Stendardo Sardaukar", "costo": 4, "fz": ["imp"], "ic": ["imp", "citta"], "elim": [["sp", "comandante_banca"]], "riv": [["pers", 2], ["truppe", 1]], "f": "imp_07"},
+	"nome_guerra": {"nome": "Nome di Guerra Fremen", "costo": 4, "fz": ["fremen"], "ic": ["fremen", "spezia"], "ag": [["se", "spezia2", [["truppe", 1], ["pesca", 1]]]], "riv": [["pers", 2], ["se", "legame", [["spade", 2]]]], "f": "imp_08"},
+	"fede_sud": {"nome": "Fede del Sud", "costo": 5, "fz": ["bg", "fremen"], "ic": ["fremen", "citta"], "ag": [["sp", "fede_sud"]], "riv": [["pers", 1], ["spade", 2], ["comando", [["spezia", 2]]]], "f": "imp_09"},
+	"futuri_possibili": {"nome": "Futuri Possibili", "costo": 8, "fz": ["bg", "fremen"], "ic": ["land", "citta", "spezia"], "acq": [["acqua", 1]], "ag": [["sp", "futuri"]], "riv": [["pers", 2], ["acqua", 1]], "f": "imp_10"},
+	"forze_elite": {"nome": "Forze d'Élite", "costo": 3, "fz": ["imp", "gilda"], "ic": ["imp", "gilda"], "ag": [["sp", "forze_elite"]], "riv": [["pers", 1], ["spade", 1]], "f": "imp_11"},
+	"sedare": {"nome": "Sedare la Ribellione", "costo": 5, "fz": ["imp"], "ic": ["imp", "gilda", "land"], "ag": [["solari", 2]], "riv": [["spade", 2], ["se", "comandante", [["pers", 2]]]], "f": "imp_13", "n": 2},
+	"shigawire": {"nome": "Shigawire Urgente", "costo": 2, "fz": ["bg"], "ic": ["bg", "citta"], "ag": [["sp", "shigawire"]], "riv": [["pers", 1]], "f": "imp_14", "n": 2},
+	"passo_sabbie": {"nome": "Passo delle Sabbie", "costo": 1, "fz": ["fremen"], "ic": ["spezia"], "ag": [["se", "spezia2", [["pesca", 1]]]], "riv": [["pers", 1], ["spade", 1], ["se", "legame", [["pers", 1]]]], "f": "imp_15", "n": 2},
+}
+
+const INTRIGHI := {
+	"forti_sopravvivono": {"nome": "I Forti Sopravvivono", "tipo": "C", "fx": [["sp", "forti"]], "f": "int_01"},
+	"sostegno_deserto": {"nome": "Sostegno del Deserto", "tipo": "C", "costo_c": {"acqua": 1}, "fx": [["paga_obbl", {"acqua": 1}, [["spade", 5]]]], "f": "int_02"},
+	"ricambiare": {"nome": "Ricambiare il Favore", "tipo": "C", "fx": [["sp", "ricambiare"]], "f": "int_03"},
+	"accordo_ritirata": {"nome": "Accordo di Ritirata", "tipo": "C", "cond_c": "conf3", "fx": [["sp", "accordo_ritirata"]], "f": "int_05"},
+	"tattiche_adattive": {"nome": "Tattiche Adattive", "tipo": "T", "costo": {"spezia": 1}, "fx": [["truppe", 1], ["schiera_g", 3]], "f": "int_06"},
+	"guardia_onore": {"nome": "Guardia d'Onore", "tipo": "T", "fx": [["truppe", 1], ["sp", "guardia_onore"]], "f": "int_07"},
+	"requisire_produzione": {"nome": "Requisire la Produzione", "tipo": "T", "fx": [["sp", "requisire_produzione"]], "f": "int_08"},
+	"invito_imperatore": {"nome": "Invito dell'Imperatore", "tipo": "T", "prima": true, "fx": [["sp", "invito"]], "f": "int_14"},
+	"legame_tenue": {"nome": "Legame Tenue", "tipo": "TC", "fx": [["sp", "legame_tenue"]], "f": "int_15"},
+	"pozze_sacre": {"nome": "Pozze Sacre", "tipo": "TF", "cond": "mano1", "fx": [["scarta_per", 1, [["acqua", 1]]]], "fine": [["sp", "pozze_sacre"]], "f": "int_16"},
+}
+
+## Intrighi Contorti di Piter De Vries (ne pesca uno a inizio round)
+const CONTORTI := {
+	"pieno_risorse": {"nome": "Pieno di Risorse", "tipo": "T", "prima": true, "fx": [["sp", "pieno_risorse"]], "f": "piter_00"},
+	"astuto": {"nome": "Astuto", "tipo": "C", "cond_c": "conf1", "fx": [["sp", "perdi_conf", 1, [["spezia", 1]]]], "f": "piter_01"},
+	"sinistro": {"nome": "Sinistro", "tipo": "C", "cond_c": "truppe2", "fx": [["sp", "perdi_truppe", 2, [["intrigo", 1], ["solari", 1]]]], "f": "piter_02"},
+	"sadico": {"nome": "Sadico", "tipo": "T", "cond": "truppe1", "fx": [["sp", "perdi_truppe", 1, [["pesca", 1]]]], "f": "piter_03"},
+	"schivo": {"nome": "Schivo", "tipo": "T", "prima": true, "fx": [["sp", "bindu"]], "f": "piter_04"},
+	"calcolatore": {"nome": "Calcolatore", "tipo": "T", "fx": [["sp", "calcolatore"]], "f": "piter_05"},
+	"ambizioso": {"nome": "Ambizioso", "tipo": "T", "cond": "truppe3", "fx": [["sp", "perdi_truppe", 3, [["sp", "infl_inseguita"]]]], "f": "piter_06"},
+	"perspicace": {"nome": "Perspicace", "tipo": "T", "fx": [["sp", "perspicace"]], "f": "piter_07"},
+	"insidioso": {"nome": "Insidioso", "tipo": "T", "cond": "altro_intrigo", "fx": [["sp", "insidioso"]], "f": "piter_08"},
+	"innaturale": {"nome": "Innaturale", "tipo": "T", "cond": "altro_intrigo", "fx": [["sp", "innaturale"]], "f": "piter_09"},
+	"controllato": {"nome": "Controllato", "tipo": "TC", "fx": [["sp", "controllato"]], "f": "piter_10"},
+	"subdolo": {"nome": "Subdolo", "tipo": "T", "fx": [["oppure", [["sp", "elimina_mano"]], [["schiera_g", 2]]]], "f": "piter_11"},
+}
+
+## Carte Navigazione del Timoniere Y'rkoon (quella con la Spia è esclusa nel gioco base)
+const NAVIGAZIONE := {
+	"nav0": {"testo": "1 truppa, oppure paga 3 solari per 3 truppe", "fx": [["oppure", [["truppe", 1]], [["paga_obbl", {"solari": 3}, [["truppe", 3]]]]]], "f": "nav_00"},
+	"nav1": {"testo": "1 spezia; con un'Alleanza anche 1 Intrigo", "fx": [["spezia", 1], ["se", "alleanza", [["intrigo", 1]]]], "f": "nav_01"},
+	"nav2": {"testo": "perdi 1 influenza per ottenerne 1 altrove", "fx": [["sp", "astuzia_nav"]], "f": "nav_02"},
+	"nav3": {"testo": "1 acqua; se giocata per la Gilda anche 1 spezia", "fx": [["acqua", 1], ["se", "nav_gilda", [["spezia", 1]]]], "f": "nav_03"},
+	"nav5": {"testo": "pesca 1 carta, oppure paga 5 spezia per 1 Punto Vittoria", "fx": [["oppure", [["pesca", 1]], [["paga_obbl", {"spezia": 5}, [["pv", 1]]]]]], "f": "nav_05"},
+	"nav6": {"testo": "elimina 1 carta; se costa 1 o più, 2 spezia", "fx": [["sp", "nav_elimina"]], "f": "nav_06"},
+	"nav7": {"testo": "1 spezia, oppure paga 2 solari per 1 influenza presso un'altra fazione dove ne hai 2 o più", "fx": [["sp", "nav_influenza"]], "f": "nav_07"},
+	"nav8": {"testo": "1 spezia; oppure, nel primo posto, paga 1 acqua per acquisire La Spezia Deve Scorrere", "fx": [["sp", "nav_smf"]], "f": "nav_08"},
+	"nav9": {"testo": "2 solari; nel quarto posto, 1 persuasione in ogni tuo turno di Rivelazione per il resto della partita", "fx": [["solari", 2], ["sp", "nav_pers"]], "f": "nav_09"},
+}
+
+const LEADER := {
+	"duncan": {"nome": "Duncan Idaho", "casa": "Casa degli Atreides", "f": 1, "ab": "Maestro di Spada dei Ginaz", "ab_testo": "La casella Maestro di Scherma ti costa 2 solari in meno.",
+		"an": "Nella mischia", "an_testo": "Puoi prendere l'Agente inviato in questo turno e schierarlo nel Conflitto come unità di forza 2 che non può essere ritirata (forza 3 se hai il Maestro di Scherma).", "anello": [["sp", "nella_mischia"]], "rivale": false},
+	"chani_bl": {"nome": "Chani", "casa": "Fremen", "f": 2, "ab": "Stratega", "ab_testo": "Ogni volta che ritiri o perdi truppe dal Conflitto avanzi di altrettanti passi sul tracciato delle Tattiche: 1 spezia al terzo passo, 1 acqua all'ottavo, poi si ricomincia.",
+		"an": "Manovra Fedaykin", "an_testo": "Ritira un numero qualsiasi di tue truppe, oppure con 2 influenza Fremen paga 1 acqua per pescare 2 carte.", "anello": [["sp", "manovra_fedaykin"]], "rivale": false},
+	"piter_bl": {"nome": "Piter De Vries", "casa": "Casa degli Harkonnen", "f": 3, "ab": "Genio contorto", "ab_testo": "All'inizio di ogni round peschi una carta Intrigo Contorto dal tuo mazzo personale.",
+		"an": "Consigliere degli Harkonnen", "an_testo": "Recluta 1 truppa, che non puoi schierare nel Conflitto in questo turno.", "anello": [["sp", "truppa_ferma"]], "rivale": true},
+	"yrkoon": {"nome": "Timoniere Y'rkoon", "casa": "Gilda Spaziale", "f": 4, "ab": "Forma strana, fame di spezia", "ab_testo": "Inizi senza acqua e senza Anello con Sigillo. Ogni volta che ottieni 3 o più spezia in un solo turno, peschi 1 carta. A inizio partita scegli 4 carte Navigazione: ne giochi una ogni volta che raggiungi 2 influenza presso una fazione.",
+		"an": "Tracciare la rotta", "an_testo": "Non ha l'Anello con Sigillo nel mazzo.", "anello": [], "rivale": false},
+	"tuek": {"nome": "Esmar Tuek", "casa": "Contrabbandieri", "f": 5, "ab": "Sietch di Tuek", "ab_testo": "Aggiunge la casella Sietch di Tuek. Quando ci invii un Agente: 1 solari. Quando ce lo invia un avversario: peschi 1 Intrigo.",
+		"an": "Contrabbando di spezia", "an_testo": "Metti 1 spezia bonus sul Sietch di Tuek, oppure prendi 1 spezia bonus da una casella del deserto.", "anello": [["sp", "contrabbando_tuek"]], "rivale": true},
+}
+const ORDINE_LEADER := ["duncan", "chani_bl", "piter_bl", "tuek", "yrkoon"]
+
+const TESTI := {
+	"tattiche_disturbo": "Agente: costringi una truppa nemica a ritirarsi. Rivelazione: 1 persuasione; puoi eliminare questa carta per schierare truppe come su una casella di Combattimento.",
+	"litania": "Senza icone Agente. All'inizio del tuo turno puoi metterla in gioco: peschi 1 carta e passi il turno. Rivelazione: 2 persuasione.",
+	"centro_comando": "Agente: con 2 influenza Imperatore, 1 truppa. Rivelazione: 1 persuasione; ritira due truppe per altre 2 persuasione.",
+	"magniloquenza": "Rivelazione: 1 persuasione. Comando (6 o più persuasione): 3 solari ed elimina questa carta.",
+	"io_credo": "Agente: scarta 1 carta per pescarne 1. Rivelazione: 1 persuasione. Comando (6 o più persuasione): 2 truppe.",
+	"miracolo": "Agente: scarta 1 carta per 1 acqua. Rivelazione: 1 persuasione. Comando (6 o più persuasione): elimina questa carta per acquisire gratis una carta della Fila dell'Impero.",
+	"nave_trono": "Acquisizione: 1 influenza Imperatore. Agente: 1 Intrigo. Rivelazione: 2 persuasione; con 4 o più unità in guarnigione, altra 1 persuasione e 3 solari.",
+	"stendardo": "Quando questa carta viene eliminata: acquisisci e recluta il Comandante Sardaukar della banca. Rivelazione: 2 persuasione, 1 truppa.",
+	"nome_guerra": "Agente: se hai ottenuto 2 o più spezia in questo turno, 1 truppa e pesca 1 carta. Rivelazione: 2 persuasione; Legame con i Fremen, 2 spade.",
+	"fede_sud": "Agente: pesca 1 carta, oppure 1 influenza Bene Gesserit se hai un'altra carta Bene Gesserit in gioco. Rivelazione: 1 persuasione, 2 spade. Comando (6 o più persuasione): 2 spezia.",
+	"futuri_possibili": "Acquisizione: 1 acqua. Agente: 1 influenza a scelta oppure 2 truppe; entrambi se hai un'altra carta Bene Gesserit in gioco. Rivelazione: 2 persuasione, 1 acqua.",
+	"forze_elite": "Agente: puoi eliminare una carta dalla mano; se è una carta Imperatore: 1 Intrigo, 1 truppa e puoi schierare come su una casella di Combattimento. Rivelazione: 1 persuasione, 1 spada.",
+	"sedare": "Agente: 2 solari. Rivelazione: 2 spade; con almeno un Comandante Sardaukar nel Conflitto, 2 persuasione.",
+	"shigawire": "Agente: la prossima carta Bene Gesserit che giochi in questo round ha tutte le icone Agente e in più fa pescare 1 carta. Rivelazione: 1 persuasione.",
+	"passo_sabbie": "Agente: se hai ottenuto 2 o più spezia in questo turno, pesca 1 carta. Rivelazione: 1 persuasione, 1 spada; Legame con i Fremen, altra 1 persuasione.",
+	"forti_sopravvivono": "Combattimento. 3 spade, oppure ritira una tua truppa per eliminare 1 carta.",
+	"sostegno_deserto": "Combattimento. Paga 1 acqua per 5 spade.",
+	"ricambiare": "Combattimento. 1 spada, più 1 per ogni fazione presso cui hai 2 o più influenza.",
+	"accordo_ritirata": "Combattimento. Ritira tre tue truppe per 1 influenza a scelta.",
+	"tattiche_adattive": "Trama. Paga 1 spezia: 1 truppa, e puoi schierare come su una casella di Combattimento.",
+	"guardia_onore": "Trama. 1 truppa. In questo turno reclutare un Comandante Sardaukar ti costa 1 solari in meno.",
+	"requisire_produzione": "Trama. 2 solari, oppure 2 spezia se hai almeno un Comandante Sardaukar nel Conflitto.",
+	"invito_imperatore": "Trama. Pesca 1 carta, oppure la carta che giochi in questo turno ha l'icona Imperatore.",
+	"legame_tenue": "Trama: perdi 1 influenza per ottenerne 1 presso un'altra fazione. Oppure Combattimento: elimina dagli scarti una carta di costo 1 o più per 4 spade.",
+	"pozze_sacre": "Trama: scarta 1 carta per 1 acqua. Oppure Fine partita: con 3 o più acqua, 1 Punto Vittoria.",
+	"pieno_risorse": "Trama. La carta che giochi in questo turno ha le icone Landsraad, Città e Spezia.",
+	"astuto": "Combattimento. Perdi una tua truppa nel Conflitto per 1 spezia.",
+	"sinistro": "Combattimento. Perdi due tue truppe per 1 Intrigo e 1 solari.",
+	"sadico": "Trama. Perdi una tua truppa per pescare 1 carta.",
+	"schivo": "Trama. All'inizio del tuo turno: passa il turno.",
+	"calcolatore": "Trama. 1 solari per ogni tipo di unità che hai nel Conflitto.",
+	"ambizioso": "Trama. Perdi tre tue truppe: 1 influenza presso una fazione dove un avversario ne ha più di te.",
+	"perspicace": "Trama. Scarta 1 carta per pescarne 1; oppure, con un'Alleanza, pesca 1 carta.",
+	"insidioso": "Trama. Dai a un avversario un Intrigo dalla tua mano per 1 spezia; 2 se non è un Intrigo Contorto.",
+	"innaturale": "Trama. Elimina un tuo Intrigo per pescarne 1; se non era Contorto, anche 1 truppa.",
+	"controllato": "Trama: guarda la prima carta del mazzo; puoi lasciarla, scartarla o pagare 1 solari per pescarla. Oppure Combattimento: 1 spada.",
+	"subdolo": "Trama. Elimina una carta dalla mano, oppure schiera fino a 2 truppe dalla guarnigione.",
+}
+
+static func testo_carta(id: String) -> String:
+	var nome := ""
+	if IMPERO.has(id): nome = IMPERO[id]["nome"]
+	elif INTRIGHI.has(id): nome = INTRIGHI[id]["nome"]
+	elif CONTORTI.has(id): nome = CONTORTI[id]["nome"] + " (Intrigo Contorto)"
+	return nome + ". " + TESTI.get(id, "")
+
+static func mazzo_abilita() -> Array:
+	var m := []
+	for a in ABILITA:
+		m.append(a)
+		m.append(a)
+	return m

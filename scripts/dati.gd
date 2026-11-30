@@ -238,6 +238,9 @@ const DIFFICOLTA := {
 static var ix := false
 ## true quando la partita usa l'espansione Immortalità
 static var imm := false
+## true quando la partita usa l'espansione Bloodlines; tuek: c'è la casella Sietch di Tuek
+static var bl := false
+static var tuek := false
 
 static func carta(id: String) -> Dictionary:
 	if IMPERO.has(id):
@@ -250,6 +253,8 @@ static func carta(id: String) -> Dictionary:
 		return DatiImm.TLEILAXU[id]
 	if id == "sperimentazione":
 		return DatiImm.SPERIMENTAZIONE
+	if DatiBl.IMPERO.has(id):
+		return DatiBl.IMPERO[id]
 	return ALTRE.get(id, {})
 
 static func file_carta(id: String) -> String:
@@ -263,11 +268,17 @@ static func file_carta(id: String) -> String:
 		return "res://assets/img/imm/sperimentazione.webp"
 	if id == "forze":
 		return DatiImm.FILE_FORZE
+	if DatiBl.IMPERO.has(id):
+		return "res://assets/img/bl/%s.webp" % DatiBl.IMPERO[id]["f"]
 	return "res://assets/img/carte/%s.webp" % ALTRE[id]["file"]
 
 static func intrigo(id: String) -> Dictionary:
 	if INTRIGHI.has(id):
 		return INTRIGHI[id]
+	if DatiBl.INTRIGHI.has(id):
+		return DatiBl.INTRIGHI[id]
+	if DatiBl.CONTORTI.has(id):
+		return DatiBl.CONTORTI[id]
 	return DatiIx.INTRIGHI[id] if DatiIx.INTRIGHI.has(id) else DatiImm.INTRIGHI[id]
 
 static func file_intrigo(id: String) -> String:
@@ -275,6 +286,8 @@ static func file_intrigo(id: String) -> String:
 		return "res://assets/img/carte/int_%02d.webp" % INTRIGHI[id]["img"]
 	if DatiImm.INTRIGHI.has(id):
 		return "res://assets/img/imm/%s.webp" % DatiImm.INTRIGHI[id]["f"]
+	if DatiBl.INTRIGHI.has(id) or DatiBl.CONTORTI.has(id):
+		return "res://assets/img/bl/%s.webp" % intrigo(id)["f"]
 	return "res://assets/img/ix/int_%02d.webp" % DatiIx.INTRIGHI[id]["f"]
 
 static func conflitto(id: String) -> Dictionary:
@@ -299,20 +312,31 @@ static func file_hagal(i: int) -> String:
 	return "res://assets/img/ix/hag_%02d.webp" % DatiIx.HAGAL[i - 100]["f"]
 
 static func leader_esiste(id: String) -> bool:
-	return LEADER.has(id) or DatiIx.LEADER.has(id)
+	return LEADER.has(id) or DatiIx.LEADER.has(id) or DatiBl.LEADER.has(id)
 
 static func leader(id: String) -> Dictionary:
+	if DatiBl.LEADER.has(id):
+		return DatiBl.LEADER[id]
 	return LEADER[id] if LEADER.has(id) else DatiIx.LEADER[id]
 
 static func file_leader(id: String) -> String:
 	if LEADER.has(id):
 		return "res://assets/img/leader/leader_%d.webp" % LEADER[id]["img"]
+	if DatiBl.LEADER.has(id):
+		return "res://assets/img/bl/leader_%02d.webp" % DatiBl.LEADER[id]["f"]
 	return "res://assets/img/ix/leader_%02d.webp" % DatiIx.LEADER[id]["f"]
 
 static func ordine_leader() -> Array:
-	return ORDINE_LEADER + DatiIx.ORDINE_LEADER if ix else ORDINE_LEADER
+	var l: Array = ORDINE_LEADER.duplicate()
+	if ix:
+		l += DatiIx.ORDINE_LEADER
+	if bl:
+		l += DatiBl.ORDINE_LEADER
+	return l
 
 static func casella(c: String) -> Dictionary:
+	if c == "tuek":
+		return DatiBl.CASELLA_TUEK
 	if DatiIx.CASELLE.has(c):
 		return DatiIx.CASELLE[c]
 	if ix and DatiIx.SPOSTA.has(c):
@@ -327,16 +351,18 @@ static func casella(c: String) -> Dictionary:
 
 ## Caselle in gioco, nell'ordine del tabellone
 static func ordine_caselle() -> Array:
-	if not ix:
-		return ORDINE_CASELLE
 	var l := []
 	for c in ORDINE_CASELLE:
-		if not c in DatiIx.TOLTE:
+		if not (ix and c in DatiIx.TOLTE):
 			l.append(c)
-	return l + DatiIx.ORDINE
+	if ix:
+		l += DatiIx.ORDINE
+	if tuek:
+		l.append("tuek")
+	return l
 
 static func tutte_caselle() -> Array:
-	return ORDINE_CASELLE + DatiIx.ORDINE
+	return ORDINE_CASELLE + DatiIx.ORDINE + ["tuek"]
 
 static func mazzo_impero() -> Array:
 	var m := []
@@ -351,6 +377,10 @@ static func mazzo_impero() -> Array:
 		for id in DatiImm.IMPERO:
 			for i in DatiImm.IMPERO[id].get("n", 1):
 				m.append(id)
+	if bl:
+		for id in DatiBl.IMPERO:
+			for i in DatiBl.IMPERO[id].get("n", 1):
+				m.append(id)
 	return m
 
 static func mazzo_intrighi() -> Array:
@@ -364,6 +394,8 @@ static func mazzo_intrighi() -> Array:
 		for id in DatiImm.INTRIGHI:
 			for i in DatiImm.INTRIGHI[id].get("n", 1):
 				m.append(id)
+	if bl:
+		m += DatiBl.INTRIGHI.keys()
 	return m
 
 static func conflitti_per_livello() -> Dictionary:
