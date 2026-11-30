@@ -27,7 +27,8 @@ var codice_stanza := ""
 var url_stanza := ""
 var qr_dati := ""
 var diario_aperto := false
-var scelte := {"leader": "paul", "diff": "mercenario", "n": 2, "leader_l": ["paul", "leto", "barone", "rabban"]}
+var scelte := {"leader": "paul", "diff": "mercenario", "n": 2, "leader_l": ["paul", "leto", "barone", "rabban"], "ix": false}
+var didascalie := {}
 var dialogo_chiave := ""
 var rng := RandomNumberGenerator.new()
 
@@ -75,6 +76,7 @@ func _costruisci_gioco() -> void:
 	strato_gioco.add_child(su)
 	var sc := ScrollContainer.new()
 	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	su.add_child(sc)
 	box_fila = HBoxContainer.new()
 	box_fila.add_theme_constant_override("separation", 10)
@@ -101,6 +103,7 @@ func _costruisci_gioco() -> void:
 	vb.add_child(riga)
 	var sm := ScrollContainer.new()
 	sm.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sm.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	sm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sm.custom_minimum_size = Vector2(300, 190)
 	riga.add_child(sm)
@@ -118,6 +121,7 @@ func _costruisci_gioco() -> void:
 	strato_gioco.add_child(dx)
 	var sd := ScrollContainer.new()
 	sd.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sd.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	dx.add_child(sd)
 	box_destra = VBoxContainer.new()
 	box_destra.add_theme_constant_override("separation", 8)
@@ -171,13 +175,24 @@ func _menu() -> void:
 func _aiuto() -> void:
 	_anteprima("res://assets/img/segnalini/aiuto.webp", [])
 
+## Pulsante che accende o spegne l'espansione; rifà la pagina del menu
+func _interruttore_ix(rifai: Callable) -> Button:
+	return UI.bottone("Espansione Ascesa di Ix: " + ("SI" if scelte["ix"] else "NO"), func():
+		scelte["ix"] = not scelte["ix"]
+		Dati.ix = scelte["ix"]
+		if not Dati.leader_esiste(scelte["leader"]) or not scelte["leader"] in Dati.ordine_leader():
+			scelte["leader"] = "paul"
+		scelte["leader_l"] = ["paul", "leto", "barone", "rabban"]
+		rifai.call(), 420, 21, UI.ORO if scelte["ix"] else UI.GRIGIO)
+
 func _griglia_leader(scelto: String, quando: Callable, solo_rivali := false) -> GridContainer:
 	var g := GridContainer.new()
-	g.columns = 4
+	Dati.ix = scelte["ix"]
+	g.columns = 6 if scelte["ix"] else 4
 	g.add_theme_constant_override("h_separation", 10)
 	g.add_theme_constant_override("v_separation", 10)
 	for id in Dati.ordine_leader():
-		var b := UI.carta(Dati.file_leader(id), 168, quando.bind(id))
+		var b := UI.carta(Dati.file_leader(id), 118 if scelte["ix"] else 168, quando.bind(id))
 		b.modulate = Color.WHITE if id == scelto else Color(0.5, 0.5, 0.5)
 		g.add_child(b)
 	return g
@@ -188,6 +203,7 @@ func _menu_solitario() -> void:
 	v.add_child(_griglia_leader(scelte["leader"], func(id): scelte["leader"] = id; _menu_solitario()))
 	var l: Dictionary = Dati.leader(scelte["leader"])
 	v.add_child(UI.paragrafo("%s - %s: %s  Anello, %s: %s" % [l["nome"], l["ab"], l["ab_testo"], l["an"], l["an_testo"]], 960, 20))
+	v.add_child(_interruttore_ix(_menu_solitario))
 	v.add_child(UI.testo("Difficoltà", 24, UI.ORO))
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override("separation", 10)
@@ -211,7 +227,7 @@ func _avvia_solitario() -> void:
 	tv = false
 	remoti = {}
 	_avvia({"modo": "solitario", "giocatori": [{"nome": "Tu", "leader": scelte["leader"]}], "rivali": [possibili[0], possibili[1]],
-		"difficolta": scelte["diff"], "seme": rng.randi()})
+		"difficolta": scelte["diff"], "seme": rng.randi(), "ix": scelte["ix"]})
 
 func _menu_locale() -> void:
 	var v := _pagina_menu("Partita sullo stesso schermo")
@@ -221,6 +237,8 @@ func _menu_locale() -> void:
 	for n in [2, 3, 4]:
 		r.add_child(UI.bottone("%d giocatori" % n, func(): scelte["n"] = n; _menu_locale(), 240, 24, UI.ORO if scelte["n"] == n else UI.GRIGIO))
 	v.add_child(r)
+	Dati.ix = scelte["ix"]
+	v.add_child(_interruttore_ix(_menu_locale))
 	if scelte["n"] == 2:
 		v.add_child(UI.paragrafo("In due giocatori la Casa di Hagal fa da terzo incomodo: occupa caselle e combatte nei Conflitti.", 900, 20))
 	for i in scelte["n"]:
@@ -232,7 +250,7 @@ func _menu_locale() -> void:
 		var id: String = scelte["leader_l"][i]
 		riga.add_child(UI.bottone(Dati.leader(id)["nome"], func():
 			var k: int = Dati.ordine_leader().find(scelte["leader_l"][i])
-			scelte["leader_l"][i] = Dati.ordine_leader()[(k + 1) % 8]
+			scelte["leader_l"][i] = Dati.ordine_leader()[(k + 1) % Dati.ordine_leader().size()]
 			_menu_locale(), 520, 22, UI.SABBIA))
 		v.add_child(riga)
 	v.add_child(UI.paragrafo("Tocca il nome del Leader per cambiarlo.", 900, 18, UI.GRIGIO))
@@ -246,7 +264,7 @@ func _menu_locale() -> void:
 			g.append({"nome": "Giocatore %d" % (i + 1), "leader": scelte["leader_l"][i]})
 		tv = false
 		remoti = {}
-		_avvia({"modo": "locale", "giocatori": g, "seme": rng.randi()}), 380, 28))
+		_avvia({"modo": "locale", "giocatori": g, "seme": rng.randi(), "ix": scelte["ix"]}), 380, 28))
 	v.add_child(r2)
 
 # ------------------------------------------------------------------ stanza con i telefoni
@@ -286,6 +304,7 @@ func _lobby() -> void:
 		c.add_child(UI.testo("%s - %s" % [lobby[uid]["nome"], Dati.leader(led)["nome"] if led != "" else "sceglie il Leader"], 22))
 	if lobby.is_empty():
 		c.add_child(UI.paragrafo("Da 1 a 4 telefoni. Con un solo telefono si gioca in solitario contro i Rivali; in due c'è la Casa di Hagal.", 520, 19, UI.GRIGIO))
+	c.add_child(_interruttore_ix(_lobby))
 	var r2 := HBoxContainer.new()
 	r2.add_theme_constant_override("separation", 14)
 	r2.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -317,9 +336,9 @@ func _avvia_tv() -> void:
 			if Dati.leader(id)["rivale"] and id != g[0]["leader"]:
 				possibili.append(id)
 		possibili.shuffle()
-		_avvia({"modo": "solitario", "giocatori": g, "rivali": [possibili[0], possibili[1]], "difficolta": scelte["diff"], "seme": rng.randi()})
+		_avvia({"modo": "solitario", "giocatori": g, "rivali": [possibili[0], possibili[1]], "difficolta": scelte["diff"], "seme": rng.randi(), "ix": scelte["ix"]})
 	else:
-		_avvia({"modo": "locale", "giocatori": g, "seme": rng.randi()})
+		_avvia({"modo": "locale", "giocatori": g, "seme": rng.randi(), "ix": scelte["ix"]})
 
 func _evento_rete(e: Dictionary) -> void:
 	match e.get("e", ""):
@@ -379,6 +398,7 @@ func _riprendi() -> void:
 		return
 	m = Motore.new()
 	m.S = Motore._interi(d["S"])
+	Dati.ix = m.S.get("ix", false)
 	tv = d.get("tv", false)
 	remoti = {}
 	for k in d.get("remoti", {}):
@@ -556,6 +576,8 @@ func _disegna_destra() -> void:
 		if g["conf"] > 0:
 			t3 += "   Forza %d" % forza
 		v.add_child(UI.testo(t3, 18, UI.SABBIA))
+		if S["ix"] and g["tipo"] != "hagal":
+			v.add_child(UI.testo("Mercantile %d   Corazzate %d+%d   Negoziatori %d   Tecnologie %d" % [g["mercantile"], g["cor_guarn"], g["cor_conf"], g["negoziatori"], g["tech"].size()], 16, Color(0.75, 0.9, 0.6)))
 		var r4 := HBoxContainer.new()
 		r4.add_theme_constant_override("separation", 6)
 		for f in Dati.FAZIONI:
@@ -586,6 +608,8 @@ func _disegna_destra() -> void:
 	rb.add_child(UI.bottone("Diario", func(): diario_aperto = not diario_aperto; _disegna_destra(), 120, 17, UI.SABBIA))
 	rb.add_child(UI.bottone("Vista 3D" if tavolo.due_d else "Vista 2D", func(): tavolo.imposta_2d(not tavolo.due_d); _disegna_destra(), 130, 17, UI.SABBIA))
 	rb.add_child(UI.bottone("Leader", _mostra_leader, 110, 17, UI.SABBIA))
+	if S["ix"]:
+		box_destra.add_child(UI.bottone("Tecnologia e Rotta commerciale", _finestra_tech, 500, 18, Color(0.7, 0.85, 0.5)))
 	rb.add_child(UI.bottone("Menu", _chiedi_menu, 100, 17, UI.SABBIA))
 	box_destra.add_child(rb)
 	if tv and codice_stanza != "":
@@ -773,9 +797,17 @@ func _anteprima(file: String, bottoni: Array) -> void:
 	v.add_theme_constant_override("separation", 12)
 	centro.add_child(v)
 	var alt: float = min(760.0, size.y - 240.0)
+	if _didascalia(file) != "":
+		alt = min(alt, size.y - 400.0)
 	var c := UI.carta(file, alt, func(): UI.svuota(strato_dialogo); _disegna_dialogo())
 	c.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(c)
+	var did := _didascalia(file)
+	if did != "":
+		var pd := UI.pannello(Color(0.09, 0.07, 0.055), UI.ORO.darkened(0.3), 12)
+		pd.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		pd.add_child(UI.paragrafo(did, 760, 20))
+		v.add_child(pd)
 	for b in bottoni:
 		var bt := UI.bottone(b[0], b[1], 460, 26)
 		bt.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -810,7 +842,7 @@ func _disegna_dialogo() -> void:
 	var op: Array = att["op"]
 	var con_carte := false
 	for o in op:
-		if o.has("carta") or o.has("intrigo"):
+		if o.has("carta") or o.has("intrigo") or o.has("tech"):
 			con_carte = true
 	if con_carte:
 		var sc := ScrollContainer.new()
@@ -823,11 +855,13 @@ func _disegna_dialogo() -> void:
 		for i in op.size():
 			var o: Dictionary = op[i]
 			var col := VBoxContainer.new()
-			col.custom_minimum_size.x = 180
+			col.custom_minimum_size.x = 290 if o.has("tech") else 180
 			if o.has("carta"):
 				col.add_child(UI.carta(Dati.file_carta(o["carta"]), 230, _fai.bind({"t": "scelta", "i": i})))
 			elif o.has("intrigo"):
 				col.add_child(UI.carta(Dati.file_intrigo(o["intrigo"]), 230, _fai.bind({"t": "scelta", "i": i})))
+			elif o.has("tech"):
+				col.add_child(UI.carta(DatiIx.file_tech(o["tech"]), 110, _fai.bind({"t": "scelta", "i": i})))
 			var bt := UI.bottone(o["t"], _fai.bind({"t": "scelta", "i": i}), 180, 15)
 			bt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			bt.custom_minimum_size = Vector2(180, 70)
@@ -940,6 +974,9 @@ func _menu_telefono(att: Dictionary) -> Dictionary:
 				o["t"] = "Passo"
 			"fine_turno":
 				o["t"] = "Fine del turno"
+			"tech":
+				o["t"] = "Usa " + DatiIx.TECH[a["id"]]["nome"]
+				o["img"] = _f(DatiIx.file_tech(a["id"]))
 			"intrigo":
 				o["t"] = "Gioca " + Dati.intrigo(g["intrighi"][a["i"]])["nome"]
 				o["img"] = _f(Dati.file_intrigo(g["intrighi"][a["i"]]))
@@ -953,8 +990,78 @@ func _menu_telefono(att: Dictionary) -> Dictionary:
 					o["img"] = _f(Dati.file_carta(x["carta"]))
 				elif x.has("intrigo"):
 					o["img"] = _f(Dati.file_intrigo(x["intrigo"]))
+				elif x.has("tech"):
+					o["img"] = _f(DatiIx.file_tech(x["tech"]))
 		r["op"].append(o)
 	return r
+
+
+## Testo italiano da mostrare sotto le immagini che nel modulo sono in inglese (carte e tessere di Ix)
+func _didascalia(file: String) -> String:
+	if didascalie.is_empty():
+		for id in DatiIx.IMPERO:
+			didascalie[Dati.file_carta(id)] = DatiIx.testo_carta(id)
+		for id in DatiIx.INTRIGHI:
+			didascalie[Dati.file_intrigo(id)] = DatiIx.testo_carta(id)
+		for id in DatiIx.TECH:
+			didascalie[DatiIx.file_tech(id)] = "%s (costo %d spezia). %s%s" % [DatiIx.TECH[id]["nome"], DatiIx.TECH[id]["costo"],
+				("All'acquisto: %s. " % Motore.testo_fx(DatiIx.TECH[id]["acq"])) if DatiIx.TECH[id].has("acq") else "", DatiIx.TECH[id]["testo"]]
+		for id in DatiIx.LEADER:
+			var l: Dictionary = DatiIx.LEADER[id]
+			didascalie[Dati.file_leader(id)] = "%s. %s: %s Anello, %s: %s" % [l["nome"], l["ab"], l["ab_testo"], l["an"], l["an_testo"]]
+		for id in DatiIx.CONFLITTI:
+			var c: Dictionary = DatiIx.CONFLITTI[id]
+			didascalie[Dati.file_conflitto(id)] = "%s. 1°: %s. 2°: %s. 3°: %s." % [c["nome"], Motore.testo_fx(c["prem"][0]), Motore.testo_fx(c["prem"][1]), Motore.testo_fx(c["prem"][2])]
+	return didascalie.get(file, "")
+
+## Tessere Tecnologia disponibili, tessere del giocatore e Rotta commerciale
+func _finestra_tech() -> void:
+	var S: Dictionary = m.S
+	var centro := _velo()
+	var p := UI.pannello(Color(0.09, 0.07, 0.055), UI.ORO.darkened(0.2), 20)
+	centro.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	p.add_child(v)
+	v.add_child(UI.testo("Tecnologia di Ix", 28, UI.ORO, true))
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 12)
+	for k in 3:
+		var pila: Array = S["tech_pile"][k]
+		var col := VBoxContainer.new()
+		col.custom_minimum_size.x = 330
+		if pila.is_empty():
+			col.add_child(UI.testo("Pila esaurita", 18, UI.GRIGIO))
+		else:
+			col.add_child(UI.carta(DatiIx.file_tech(pila[0]), 126, func(): _anteprima(DatiIx.file_tech(pila[0]), [])))
+			col.add_child(UI.paragrafo("%s - %d spezia (%d nella pila)" % [DatiIx.TECH[pila[0]]["nome"], DatiIx.TECH[pila[0]]["costo"], pila.size()], 320, 16))
+		r.add_child(col)
+	v.add_child(r)
+	v.add_child(UI.paragrafo("Rotta commerciale. Livello 1: 5 solari (1 a ogni avversario) oppure 2 spezia. Livello 2: 2 truppe e 1 influenza. Livello 3: Tecnologia con sconto di 2. Richiamando il Mercantile riscuoti tutti i livelli raggiunti.", 1010, 17, UI.GRIGIO))
+	if vista >= 0:
+		var g: Dictionary = S["G"][vista]
+		v.add_child(UI.testo("Le tessere di %s" % g["nome"], 22, UI.ORO))
+		if g["tech"].is_empty():
+			v.add_child(UI.testo("Nessuna tessera.", 18, UI.GRIGIO))
+		var usabili := []
+		if S["attesa"] != null and S["attesa"]["tipo"] == "turno" and S["attesa"]["g"] == vista:
+			usabili = m.tech_usabili(vista)
+		var gr := GridContainer.new()
+		gr.columns = 3
+		gr.add_theme_constant_override("h_separation", 12)
+		gr.add_theme_constant_override("v_separation", 8)
+		for id in g["tech"]:
+			var col := VBoxContainer.new()
+			col.custom_minimum_size.x = 330
+			var im := UI.carta(DatiIx.file_tech(id), 110, func(): _anteprima(DatiIx.file_tech(id), []))
+			if id in g["tech_girate"]:
+				im.modulate = Color(0.45, 0.45, 0.45)
+			col.add_child(im)
+			if id in usabili:
+				col.add_child(UI.bottone("Usa " + DatiIx.TECH[id]["nome"], func(): _fai({"t": "tech", "id": id}), 320, 16))
+			gr.add_child(col)
+		v.add_child(gr)
+	v.add_child(UI.bottone("Chiudi", func(): UI.svuota(strato_dialogo); _disegna_dialogo(), 300, 22, UI.SABBIA))
 
 
 ## Codice QR disegnato dal gioco (i moduli arrivano dalla pagina web)

@@ -64,4 +64,21 @@ func _giro() -> void:
 	if m.S["attesa"]["tipo"] == "compra":
 		main._tocca_fila("fila", 0, m.S["fila"][0])
 		await scatta("9_anteprima")
+	# Ascesa di Ix
+	main.scelte["ix"] = true
+	main._menu_solitario()
+	await scatta("a_ix_menu")
+	main._avvia({"modo": "solitario", "giocatori": [{"nome": "Tu", "leader": "rhombur"}], "rivali": ["hundro", "rabban"], "difficolta": "sardaukar", "seme": 91, "ix": true})
+	m = main.m
+	for k in 500:
+		if m.S["attesa"] == null or m.S["attesa"]["tipo"] == "fine" or m.S["round"] >= 6:
+			break
+		var az = m.azioni()
+		m.fai(az[rng.randi() % az.size()])
+	main._dopo_mossa()
+	await scatta("b_ix_partita")
+	main._finestra_tech()
+	await scatta("c_ix_tech")
+	main._anteprima(Dati.file_carta("esmar_tuek"), [])
+	await scatta("d_ix_carta")
 	quit()

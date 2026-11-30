@@ -27,6 +27,9 @@ var ultimo_agente := ""
 var mesh_agente: Mesh
 var mesh_mentat: Mesh
 var mesh_soldato: Mesh
+var mat_tabellone: StandardMaterial3D
+var piano_ix: MeshInstance3D
+var con_ix := false
 var tempo := 0.0
 
 func _ready() -> void:
@@ -72,7 +75,22 @@ func _ready() -> void:
 	mat.albedo_color = Color(0.92, 0.92, 0.92)
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	piano.material_override = mat
+	mat_tabellone = mat
 	mondo.add_child(piano)
+	# plancia di Ix, a destra del tabellone (si vede solo con l'espansione)
+	piano_ix = MeshInstance3D.new()
+	var pix := PlaneMesh.new()
+	var lato_ix: float = DatiIx.PLANCIA[2] * LATO
+	pix.size = Vector2(lato_ix, lato_ix * 1.0165)
+	piano_ix.mesh = pix
+	var mix := StandardMaterial3D.new()
+	mix.albedo_texture = load("res://assets/img/ix/plancia_ix.webp")
+	mix.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mix.albedo_color = Color(0.92, 0.92, 0.92)
+	piano_ix.material_override = mix
+	piano_ix.position = p3([DatiIx.PLANCIA[0] + DatiIx.PLANCIA[2] * 0.5, DatiIx.PLANCIA[1] + DatiIx.PLANCIA[2] * 0.508], 0.01)
+	piano_ix.visible = false
+	mondo.add_child(piano_ix)
 	# bordo e tavolo
 	var bordo := MeshInstance3D.new()
 	var bm := BoxMesh.new()
@@ -127,7 +145,7 @@ func _camera() -> void:
 	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 	alza = clamp(alza, 0.35, 1.5)
 	dist = clamp(dist, 6.0, 46.0)
-	centro.x = clamp(centro.x, -11.0, 11.0)
+	centro.x = clamp(centro.x, -11.0, 17.0)
 	centro.z = clamp(centro.z, -11.0, 11.0)
 	var d := Vector3(sin(giro) * cos(alza), sin(alza), cos(giro) * cos(alza)) * dist
 	cam.position = centro + d
@@ -225,7 +243,7 @@ func _tocco(pos: Vector2) -> void:
 	var q := da + dir * t
 	var meglio := ""
 	var dmin := 1.25
-	for c in Dati.tutte_caselle():
+	for c in Dati.ordine_caselle():
 		var d := q.distance_to(p3(Dati.casella(c)["pos"]))
 		if d < dmin:
 			dmin = d
@@ -312,6 +330,14 @@ func aggiorna(stato: Dictionary) -> void:
 		n.queue_free()
 	if S.is_empty():
 		return
+	if S.get("ix", false) != con_ix:
+		con_ix = S.get("ix", false)
+		mat_tabellone.albedo_texture = load("res://assets/img/ix/tabellone_ix.webp" if con_ix else "res://assets/img/tabellone.webp")
+		piano_ix.visible = con_ix
+		# con la plancia di Ix l'inquadratura si allarga verso destra
+		centro.x = 1.7 if con_ix else 0.0
+		dist = 31.5 if con_ix else 28.5
+		_camera()
 	var G: Array = S["G"]
 	var col := []
 	for g in G:
@@ -332,7 +358,7 @@ func aggiorna(stato: Dictionary) -> void:
 		m.mesh = mesh_mentat
 		m.material_override = _mat(Color(0.12, 0.12, 0.14), 0.4)
 		m.scale = Vector3(0.9, 0.9, 0.9)
-		m.position = p3(Dati.POS_MENTAT)
+		m.position = p3(DatiIx.POS_MENTAT if con_ix else Dati.POS_MENTAT)
 		pezzi.add_child(m)
 	# spezia bonus dei Creatori
 	for c in S["bonus"]:
@@ -374,7 +400,64 @@ func aggiorna(stato: Dictionary) -> void:
 		for k in g["conf"]:
 			_soldato(pc + Vector3((k % 4 - 1.5) * 0.4, 0, (int(k / 4) - 0.5) * 0.4), col[gi].lightened(0.12))
 		if g["consiglio"]:
-			_disco(p3(Dati.POS_CONSIGLIO[gi]), col[gi], 0.2, 0.14)
+			_disco(p3(DatiIx.POS_CONSIGLIO[gi] if con_ix else Dati.POS_CONSIGLIO[gi]), col[gi], 0.2, 0.14)
+	if con_ix:
+		_pezzi_ix(G, col)
 	# la Voce
 	if S["voce"].has("c"):
 		_scritta(p3(Dati.casella(S["voce"]["c"])["pos"], 0.03) + Vector3(0, 0, 0.75), "VIETATA", Color(0.9, 0.6, 1.0), 0.008)
+
+## Corazzata: scafo allungato nel colore del giocatore
+func _corazzata(pos: Vector3, c: Color) -> void:
+	var m := MeshInstance3D.new()
+	var b := PrismMesh.new()
+	b.size = Vector3(0.34, 0.95, 0.26)
+	m.mesh = b
+	m.material_override = _mat(c.darkened(0.15), 0.35)
+	m.rotation_degrees = Vector3(90, 0, 90)
+	m.position = pos + Vector3(0, 0.2, 0)
+	pezzi.add_child(m)
+	var t := MeshInstance3D.new()
+	var tb := BoxMesh.new()
+	tb.size = Vector3(0.3, 0.14, 0.16)
+	t.mesh = tb
+	t.material_override = _mat(c.lightened(0.2), 0.35)
+	t.position = pos + Vector3(-0.18, 0.4, 0)
+	pezzi.add_child(t)
+
+func _pezzi_ix(G: Array, col: Array) -> void:
+	for gi in G.size():
+		var g: Dictionary = G[gi]
+		var dx := (gi - (G.size() - 1) * 0.5) * 0.3
+		# Mercantile sulla Rotta commerciale
+		if g["tipo"] != "hagal":
+			_disco(p3(DatiIx.POS_ROTTA[g["mercantile"]]) + Vector3(dx, 0, 0), col[gi], 0.13, 0.16)
+		# Negoziatori su Ix
+		for k in g["negoziatori"]:
+			_cubo(p3(DatiIx.POS_NEGOZIATORI) + Vector3(dx * 1.4, k * 0.27, 0), col[gi], 0.24)
+		# corazzate in guarnigione e nel Conflitto
+		var pg := p3(Dati.POS_GUARNIGIONI[gi])
+		for k in g["cor_guarn"]:
+			_corazzata(pg + Vector3(-0.6 + k * 1.1, 0, -1.0), col[gi])
+		var pc := p3(Dati.POS_CONFLITTO) + (pg - p3(Dati.POS_CONFLITTO)) * 0.3
+		for k in g["cor_conf"]:
+			_corazzata(pc + Vector3(-0.5 + k * 1.0, 0, 0.75), col[gi].lightened(0.12))
+	for c in S["cor_luogo"]:
+		if S["cor_luogo"][c] != -1:
+			_corazzata(p3(Dati.POS_BANDIERA[c]) + Vector3(0.1, 0, 0.45), col[S["cor_luogo"][c]])
+	# tessere Tecnologia in cima alle tre pile
+	for k in 3:
+		var pila: Array = S["tech_pile"][k]
+		if pila.is_empty():
+			continue
+		var m := MeshInstance3D.new()
+		var q := PlaneMesh.new()
+		q.size = Vector2(2.3, 0.89)
+		m.mesh = q
+		var mt := StandardMaterial3D.new()
+		mt.albedo_texture = UI.img(DatiIx.file_tech(pila[0]))
+		mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mt.albedo_color = Color(0.92, 0.92, 0.92)
+		m.material_override = mt
+		m.position = p3(DatiIx.POS_TECH[k], 0.03 + pila.size() * 0.012)
+		pezzi.add_child(m)
