@@ -1,0 +1,973 @@
+extends Control
+## Dune: Imperium - schermata principale: menu, tavolo di gioco, mano, scelte, stanza con i telefoni.
+
+const CHIAVE := "dune_partita"
+const LARG_DESTRA := 560.0
+const ALT_MANO := 268.0
+
+var m: Motore = null
+var rete: Rete
+var tavolo: Tavolo
+var strato_gioco: Control
+var strato_menu: Control
+var strato_dialogo: Control
+var pannello_giu: PanelContainer
+var box_destra: VBoxContainer
+var box_fila: HBoxContainer
+var box_mano: HBoxContainer
+var box_azioni: HBoxContainer
+var lab_messaggio: Label
+var carta_scelta := -1
+var vista := 0                 # il giocatore di cui si vede la mano
+var tv := false                # tavolo per i telefoni: le mani stanno sui telefoni
+var remoti := {}               # posto (indice giocatore) -> uid del telefono
+var lobby := {}                # uid -> {"nome", "leader"}
+var contatore := 0
+var codice_stanza := ""
+var url_stanza := ""
+var qr_dati := ""
+var diario_aperto := false
+var scelte := {"leader": "paul", "diff": "mercenario", "n": 2, "leader_l": ["paul", "leto", "barone", "rabban"]}
+var dialogo_chiave := ""
+var rng := RandomNumberGenerator.new()
+
+func _ready() -> void:
+	UI.prepara()
+	theme = UI.tema()
+	rng.randomize()
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var sfondo := ColorRect.new()
+	sfondo.color = UI.SCURO
+	sfondo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	sfondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(sfondo)
+	rete = Rete.new()
+	add_child(rete)
+	rete.evento.connect(_evento_rete)
+	_costruisci_gioco()
+	strato_menu = Control.new()
+	strato_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(strato_menu)
+	strato_dialogo = Control.new()
+	strato_dialogo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	strato_dialogo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(strato_dialogo)
+	_menu()
+
+# ================================================================== struttura del tavolo di gioco
+func _costruisci_gioco() -> void:
+	strato_gioco = Control.new()
+	strato_gioco.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	strato_gioco.visible = false
+	add_child(strato_gioco)
+	tavolo = Tavolo.new()
+	tavolo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tavolo.offset_right = -LARG_DESTRA
+	tavolo.offset_bottom = -ALT_MANO
+	tavolo.offset_top = 150
+	strato_gioco.add_child(tavolo)
+	tavolo.casella_toccata.connect(_casella)
+	# in alto: la Fila dell'Impero
+	var su := UI.pannello(UI.PANNELLO, Color(0.45, 0.35, 0.18), 8)
+	su.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	su.offset_right = -LARG_DESTRA
+	su.offset_bottom = 150
+	strato_gioco.add_child(su)
+	var sc := ScrollContainer.new()
+	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	su.add_child(sc)
+	box_fila = HBoxContainer.new()
+	box_fila.add_theme_constant_override("separation", 10)
+	sc.add_child(box_fila)
+	# in basso: messaggio, mano e pulsanti
+	var giu := UI.pannello(UI.PANNELLO, Color(0.45, 0.35, 0.18), 8)
+	giu.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	giu.offset_right = -LARG_DESTRA
+	giu.offset_top = -ALT_MANO
+	strato_gioco.add_child(giu)
+	pannello_giu = giu
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 4)
+	giu.add_child(vb)
+	lab_messaggio = UI.testo("", 20, UI.ORO)
+	lab_messaggio.custom_minimum_size = Vector2(600, 52)
+	lab_messaggio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lab_messaggio.max_lines_visible = 2
+	lab_messaggio.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_child(lab_messaggio)
+	var riga := HBoxContainer.new()
+	riga.add_theme_constant_override("separation", 12)
+	riga.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(riga)
+	var sm := ScrollContainer.new()
+	sm.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sm.custom_minimum_size = Vector2(300, 190)
+	riga.add_child(sm)
+	box_mano = HBoxContainer.new()
+	box_mano.add_theme_constant_override("separation", 8)
+	sm.add_child(box_mano)
+	box_azioni = HBoxContainer.new()
+	box_azioni.add_theme_constant_override("separation", 8)
+	box_azioni.alignment = BoxContainer.ALIGNMENT_END
+	riga.add_child(box_azioni)
+	# a destra: round, Conflitto, giocatori, diario
+	var dx := UI.pannello(UI.PANNELLO, Color(0.45, 0.35, 0.18), 10)
+	dx.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+	dx.offset_left = -LARG_DESTRA
+	strato_gioco.add_child(dx)
+	var sd := ScrollContainer.new()
+	sd.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	dx.add_child(sd)
+	box_destra = VBoxContainer.new()
+	box_destra.add_theme_constant_override("separation", 8)
+	box_destra.custom_minimum_size.x = LARG_DESTRA - 34
+	box_destra.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sd.add_child(box_destra)
+
+# ================================================================== menu
+func _pagina_menu(titolo: String) -> VBoxContainer:
+	UI.svuota(strato_menu)
+	UI.svuota(strato_dialogo)
+	strato_menu.visible = true
+	strato_gioco.visible = false
+	var fondo := TextureRect.new()
+	fondo.texture = UI.img("res://assets/img/tabellone_2k.webp")
+	fondo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fondo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	fondo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fondo.modulate = Color(0.32, 0.27, 0.22)
+	strato_menu.add_child(fondo)
+	var centro := CenterContainer.new()
+	centro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	strato_menu.add_child(centro)
+	var p := UI.pannello(Color(0.08, 0.06, 0.05, 0.94), UI.ORO.darkened(0.3), 30)
+	centro.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 16)
+	p.add_child(v)
+	var t := UI.testo("D U N E", 92, UI.ORO, true)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	var s := UI.testo(titolo, 30, UI.SABBIA, true)
+	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(s)
+	return v
+
+func _menu() -> void:
+	var v := _pagina_menu("I M P E R I U M")
+	m = null
+	tv = false
+	v.add_child(UI.bottone("Solitario contro la Casa di Hagal", _menu_solitario, 620, 30))
+	v.add_child(UI.bottone("Partita sullo stesso schermo", _menu_locale, 620, 30))
+	v.add_child(UI.bottone("Tavolo sulla TV con i telefoni", _menu_tv, 620, 30))
+	if rete.carica(CHIAVE) != "":
+		v.add_child(UI.bottone("Riprendi la partita salvata", _riprendi, 620, 30, UI.SABBIA))
+	v.add_child(UI.bottone("Come si gioca", _aiuto, 620, 30, UI.SABBIA))
+	var nota := UI.paragrafo("Versione digitale non ufficiale del gioco base, con il materiale dell'edizione italiana.", 620, 18, UI.GRIGIO)
+	nota.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(nota)
+
+func _aiuto() -> void:
+	_anteprima("res://assets/img/segnalini/aiuto.webp", [])
+
+func _griglia_leader(scelto: String, quando: Callable, solo_rivali := false) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = 4
+	g.add_theme_constant_override("h_separation", 10)
+	g.add_theme_constant_override("v_separation", 10)
+	for id in Dati.ORDINE_LEADER:
+		var b := UI.carta(Dati.file_leader(id), 168, quando.bind(id))
+		b.modulate = Color.WHITE if id == scelto else Color(0.5, 0.5, 0.5)
+		g.add_child(b)
+	return g
+
+func _menu_solitario() -> void:
+	var v := _pagina_menu("Solitario")
+	v.add_child(UI.testo("Scegli il tuo Leader", 24, UI.ORO))
+	v.add_child(_griglia_leader(scelte["leader"], func(id): scelte["leader"] = id; _menu_solitario()))
+	var l: Dictionary = Dati.LEADER[scelte["leader"]]
+	v.add_child(UI.paragrafo("%s - %s: %s  Anello, %s: %s" % [l["nome"], l["ab"], l["ab_testo"], l["an"], l["an_testo"]], 960, 20))
+	v.add_child(UI.testo("Difficoltà", 24, UI.ORO))
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 10)
+	for d in Dati.DIFFICOLTA:
+		var b := UI.bottone(Dati.DIFFICOLTA[d]["nome"], func(): scelte["diff"] = d; _menu_solitario(), 236, 19, UI.ORO if d == scelte["diff"] else UI.GRIGIO)
+		r.add_child(b)
+	v.add_child(r)
+	var r2 := HBoxContainer.new()
+	r2.add_theme_constant_override("separation", 14)
+	r2.alignment = BoxContainer.ALIGNMENT_CENTER
+	r2.add_child(UI.bottone("Indietro", _menu, 220, 26, UI.SABBIA))
+	r2.add_child(UI.bottone("Comincia la partita", _avvia_solitario, 380, 28))
+	v.add_child(r2)
+
+func _avvia_solitario() -> void:
+	var possibili := []
+	for id in Dati.ORDINE_LEADER:
+		if Dati.LEADER[id]["rivale"] and id != scelte["leader"]:
+			possibili.append(id)
+	possibili.shuffle()
+	tv = false
+	remoti = {}
+	_avvia({"modo": "solitario", "giocatori": [{"nome": "Tu", "leader": scelte["leader"]}], "rivali": [possibili[0], possibili[1]],
+		"difficolta": scelte["diff"], "seme": rng.randi()})
+
+func _menu_locale() -> void:
+	var v := _pagina_menu("Partita sullo stesso schermo")
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 10)
+	r.alignment = BoxContainer.ALIGNMENT_CENTER
+	for n in [2, 3, 4]:
+		r.add_child(UI.bottone("%d giocatori" % n, func(): scelte["n"] = n; _menu_locale(), 240, 24, UI.ORO if scelte["n"] == n else UI.GRIGIO))
+	v.add_child(r)
+	if scelte["n"] == 2:
+		v.add_child(UI.paragrafo("In due giocatori la Casa di Hagal fa da terzo incomodo: occupa caselle e combatte nei Conflitti.", 900, 20))
+	for i in scelte["n"]:
+		var riga := HBoxContainer.new()
+		riga.add_theme_constant_override("separation", 12)
+		var nome := UI.testo("Giocatore %d (%s)" % [i + 1, Dati.COLORI[i]], 24, Dati.COL_GIOCATORE[Dati.COLORI[i]].lightened(0.35))
+		nome.custom_minimum_size.x = 330
+		riga.add_child(nome)
+		var id: String = scelte["leader_l"][i]
+		riga.add_child(UI.bottone(Dati.LEADER[id]["nome"], func():
+			var k: int = Dati.ORDINE_LEADER.find(scelte["leader_l"][i])
+			scelte["leader_l"][i] = Dati.ORDINE_LEADER[(k + 1) % 8]
+			_menu_locale(), 520, 22, UI.SABBIA))
+		v.add_child(riga)
+	v.add_child(UI.paragrafo("Tocca il nome del Leader per cambiarlo.", 900, 18, UI.GRIGIO))
+	var r2 := HBoxContainer.new()
+	r2.add_theme_constant_override("separation", 14)
+	r2.alignment = BoxContainer.ALIGNMENT_CENTER
+	r2.add_child(UI.bottone("Indietro", _menu, 220, 26, UI.SABBIA))
+	r2.add_child(UI.bottone("Comincia la partita", func():
+		var g := []
+		for i in scelte["n"]:
+			g.append({"nome": "Giocatore %d" % (i + 1), "leader": scelte["leader_l"][i]})
+		tv = false
+		remoti = {}
+		_avvia({"modo": "locale", "giocatori": g, "seme": rng.randi()}), 380, 28))
+	v.add_child(r2)
+
+# ------------------------------------------------------------------ stanza con i telefoni
+func _menu_tv() -> void:
+	lobby = {}
+	codice_stanza = ""
+	qr_dati = ""
+	if not rete.web:
+		var v := _pagina_menu("Tavolo con i telefoni")
+		v.add_child(UI.paragrafo("La stanza con i telefoni funziona nella versione web del gioco (dal browser della TV, dell'iPad o del computer).", 800, 22))
+		v.add_child(UI.bottone("Indietro", _menu, 220, 26, UI.SABBIA))
+		return
+	rete.avvia("")
+	_lobby()
+
+func _lobby() -> void:
+	var v := _pagina_menu("Tavolo con i telefoni")
+	if codice_stanza == "":
+		v.add_child(UI.testo("Apro la stanza...", 26))
+		v.add_child(UI.bottone("Indietro", func(): rete.chiudi(); _menu(), 220, 26, UI.SABBIA))
+		return
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 30)
+	v.add_child(r)
+	var q := QR.new()
+	q.dati = qr_dati
+	q.custom_minimum_size = Vector2(340, 340)
+	r.add_child(q)
+	var c := VBoxContainer.new()
+	c.add_theme_constant_override("separation", 8)
+	r.add_child(c)
+	c.add_child(UI.paragrafo("Inquadra il codice con il telefono. Codice della stanza:", 520, 22))
+	c.add_child(UI.testo(codice_stanza, 84, UI.ORO, true))
+	c.add_child(UI.testo("Giocatori entrati: %d" % lobby.size(), 24, UI.ORO))
+	for uid in lobby:
+		var led: String = lobby[uid].get("leader", "")
+		c.add_child(UI.testo("%s - %s" % [lobby[uid]["nome"], Dati.LEADER[led]["nome"] if led != "" else "sceglie il Leader"], 22))
+	if lobby.is_empty():
+		c.add_child(UI.paragrafo("Da 1 a 4 telefoni. Con un solo telefono si gioca in solitario contro i Rivali; in due c'è la Casa di Hagal.", 520, 19, UI.GRIGIO))
+	var r2 := HBoxContainer.new()
+	r2.add_theme_constant_override("separation", 14)
+	r2.alignment = BoxContainer.ALIGNMENT_CENTER
+	r2.add_child(UI.bottone("Indietro", func(): rete.chiudi(); _menu(), 220, 26, UI.SABBIA))
+	var b := UI.bottone("Comincia la partita", _avvia_tv, 380, 28)
+	b.disabled = lobby.is_empty() or lobby.size() > 4
+	r2.add_child(b)
+	v.add_child(r2)
+
+func _avvia_tv() -> void:
+	var g := []
+	remoti = {}
+	var liberi: Array = Dati.ORDINE_LEADER.duplicate()
+	for uid in lobby:
+		liberi.erase(lobby[uid].get("leader", ""))
+	liberi.shuffle()
+	var i := 0
+	for uid in lobby:
+		var led: String = lobby[uid].get("leader", "")
+		if led == "":
+			led = liberi.pop_back()
+		g.append({"nome": lobby[uid]["nome"], "leader": led})
+		remoti[i] = uid
+		i += 1
+	tv = true
+	if g.size() == 1:
+		var possibili := []
+		for id in Dati.ORDINE_LEADER:
+			if Dati.LEADER[id]["rivale"] and id != g[0]["leader"]:
+				possibili.append(id)
+		possibili.shuffle()
+		_avvia({"modo": "solitario", "giocatori": g, "rivali": [possibili[0], possibili[1]], "difficolta": scelte["diff"], "seme": rng.randi()})
+	else:
+		_avvia({"modo": "locale", "giocatori": g, "seme": rng.randi()})
+
+func _evento_rete(e: Dictionary) -> void:
+	match e.get("e", ""):
+		"stanza":
+			codice_stanza = e.get("codice", "")
+			url_stanza = e.get("url", "")
+			qr_dati = rete.qr(url_stanza)
+			if m == null:
+				_lobby()
+			else:
+				_pubblica()
+		"entra":
+			if m == null:
+				if not lobby.has(e["uid"]):
+					lobby[e["uid"]] = {"nome": e.get("nome", "Giocatore"), "leader": ""}
+				else:
+					lobby[e["uid"]]["nome"] = e.get("nome", "Giocatore")
+				_lobby()
+		"esce":
+			if m == null and lobby.has(e["uid"]):
+				lobby.erase(e["uid"])
+				_lobby()
+		"azione":
+			_azione_remota(e)
+		"salvataggio":
+			pass
+
+func _azione_remota(e: Dictionary) -> void:
+	var p = JSON.parse_string(str(e.get("p", "")))
+	if not p is Dictionary:
+		return
+	var uid: String = e.get("uid", "")
+	if e.get("k", "") == "leader":
+		if m == null and lobby.has(uid) and Dati.LEADER.has(p.get("id", "")):
+			lobby[uid]["leader"] = p["id"]
+			_lobby()
+		return
+	if m == null or m.S["attesa"] == null:
+		return
+	var att: Dictionary = m.S["attesa"]
+	if int(p.get("n", -1)) != contatore or att["tipo"] == "fine":
+		return
+	if remoti.get(int(att["g"]), "") != uid:
+		return
+	var a = Motore._interi(p.get("a", {}))
+	if a is Dictionary and m.fai(a):
+		_dopo_mossa()
+
+# ================================================================== partita
+func _avvia(cfg: Dictionary) -> void:
+	m = Motore.nuova(cfg)
+	_entra_in_gioco()
+
+func _riprendi() -> void:
+	var d = JSON.parse_string(rete.carica(CHIAVE))
+	if not d is Dictionary or not d.has("S"):
+		return
+	m = Motore.new()
+	m.S = Motore._interi(d["S"])
+	tv = d.get("tv", false)
+	remoti = {}
+	for k in d.get("remoti", {}):
+		remoti[int(k)] = d["remoti"][k]
+	if tv and rete.web:
+		rete.avvia(d.get("codice", ""))
+	_entra_in_gioco()
+
+func _entra_in_gioco() -> void:
+	strato_menu.visible = false
+	UI.svuota(strato_menu)
+	strato_gioco.visible = true
+	carta_scelta = -1
+	# sulla TV le mani stanno sui telefoni: più spazio al tabellone
+	var alt := 96.0 if tv else ALT_MANO
+	tavolo.offset_bottom = -alt
+	pannello_giu.offset_top = -alt
+	tavolo.imposta_2d(tv)
+	_dopo_mossa()
+
+func _salva() -> void:
+	var r := {}
+	for k in remoti:
+		r[str(k)] = remoti[k]
+	var j := JSON.stringify({"S": m.S, "tv": tv, "remoti": r, "codice": codice_stanza})
+	rete.salva(CHIAVE, j)
+	rete.salva_remoto(j)
+
+func _dopo_mossa() -> void:
+	contatore += 1
+	carta_scelta = -1
+	if m.S["attesa"] != null and m.S["attesa"]["tipo"] == "fine":
+		rete.salva(CHIAVE, "")
+	else:
+		_salva()
+	_pubblica()
+	_ridisegna()
+
+func _locale(gi: int) -> bool:
+	return gi >= 0 and m.S["G"][gi]["tipo"] == "umano" and not remoti.has(gi)
+
+# ------------------------------------------------------------------ disegno
+func _ridisegna() -> void:
+	if m == null:
+		return
+	var S: Dictionary = m.S
+	var att = S["attesa"]
+	if att != null and att["tipo"] != "fine" and _locale(att["g"]):
+		vista = att["g"]
+	elif not _locale(vista):
+		vista = -1
+		for gi in m.umani():
+			if _locale(gi):
+				vista = gi
+				break
+	tavolo.aggiorna(S)
+	tavolo.evidenzia([])
+	_disegna_fila()
+	_disegna_destra()
+	_disegna_mano()
+	_disegna_dialogo()
+
+func _disegna_fila() -> void:
+	UI.svuota(box_fila)
+	var S: Dictionary = m.S
+	var compra: bool = S["attesa"] != null and S["attesa"]["tipo"] == "compra" and _locale(S["attesa"]["g"])
+	var acq := []
+	if compra:
+		acq = m.acquisti(S["attesa"]["g"])
+	var et := UI.testo("Fila\ndell'Impero", 19, UI.ORO, true)
+	et.custom_minimum_size.x = 150
+	box_fila.add_child(et)
+	for i in S["fila"].size():
+		var id: String = S["fila"][i]
+		var ok := false
+		for x in acq:
+			if x["da"] == "fila" and x["i"] == i:
+				ok = true
+		var b := UI.carta(Dati.file_carta(id), 128, _tocca_fila.bind("fila", i, id))
+		b.modulate = Color.WHITE if (ok or not compra) else Color(0.45, 0.45, 0.45)
+		box_fila.add_child(b)
+	var sep := Control.new()
+	sep.custom_minimum_size.x = 18
+	box_fila.add_child(sep)
+	for id in ["emissari", "spezia_scorrere", "viaggi_interstellari"]:
+		var ok := false
+		for x in acq:
+			if x["da"] == "ris" and x["id"] == id:
+				ok = true
+		var b := UI.carta(Dati.file_carta(id), 128, _tocca_fila.bind("ris", 0, id))
+		b.modulate = Color.WHITE if (ok or not compra) else Color(0.45, 0.45, 0.45)
+		box_fila.add_child(b)
+		var n := UI.testo("x%d" % S["riserva"][id], 18, UI.GRIGIO)
+		n.custom_minimum_size.x = 40
+		box_fila.add_child(n)
+	if vista >= 0 and S["G"][vista]["helena"] != "":
+		var b := UI.carta(Dati.file_carta(S["G"][vista]["helena"]), 128, _tocca_fila.bind("helena", 0, S["G"][vista]["helena"]))
+		box_fila.add_child(b)
+		box_fila.add_child(UI.testo("Messa da parte\n(Helena)", 16, UI.GRIGIO))
+
+func _tocca_fila(da: String, i: int, id: String) -> void:
+	var S: Dictionary = m.S
+	var bottoni := []
+	if S["attesa"] != null and S["attesa"]["tipo"] == "compra" and _locale(S["attesa"]["g"]):
+		for x in m.acquisti(S["attesa"]["g"]):
+			if x["da"] == da and x["i"] == i and x["id"] == id:
+				bottoni.append(["Acquisisci per %d persuasione" % x["costo"], func(): _fai({"t": "compra", "da": da, "i": i, "id": id})])
+	_anteprima(Dati.file_carta(id), bottoni)
+
+func _disegna_destra() -> void:
+	UI.svuota(box_destra)
+	var S: Dictionary = m.S
+	var att = S["attesa"]
+	var larg := LARG_DESTRA - 40
+	# round e fase
+	var fase := "Turni dei giocatori"
+	if S["fase"] == "combattimento":
+		fase = "Combattimento"
+	if att != null and att["tipo"] == "fine":
+		fase = "Fine della partita"
+	var testa := HBoxContainer.new()
+	testa.add_theme_constant_override("separation", 10)
+	var cf: Dictionary = Dati.CONFLITTI.get(S["conflitto"], {})
+	if not cf.is_empty():
+		testa.add_child(UI.carta(Dati.file_conflitto(S["conflitto"]), 190, func(): _anteprima(Dati.file_conflitto(S["conflitto"]), [])))
+	var tv2 := VBoxContainer.new()
+	tv2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tv2.add_child(UI.testo("Round %d di 10" % S["round"], 28, UI.ORO, true))
+	tv2.add_child(UI.paragrafo(fase, 300, 21))
+	if not cf.is_empty():
+		tv2.add_child(UI.paragrafo("Conflitto: %s" % cf["nome"], 300, 19, UI.SABBIA))
+		for k in 3:
+			if k == 2 and S["G"].size() < 4:
+				continue
+			tv2.add_child(UI.paragrafo("%d°: %s" % [k + 1, Motore.testo_fx(cf["prem"][k])], 300, 16, UI.GRIGIO))
+	testa.add_child(tv2)
+	box_destra.add_child(testa)
+	# giocatori
+	for gi in S["G"].size():
+		var g: Dictionary = S["G"][gi]
+		var col: Color = Dati.COL_GIOCATORE[g["colore"]]
+		var di_turno: bool = att != null and att["tipo"] != "fine" and att["g"] == gi
+		var p := UI.pannello(col.darkened(0.72), col if di_turno else col.darkened(0.4), 8)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 2)
+		p.add_child(v)
+		var r1 := HBoxContainer.new()
+		r1.add_theme_constant_override("separation", 8)
+		var nome := UI.testo(g["nome"], 22, col.lightened(0.55), true)
+		nome.clip_text = true
+		nome.custom_minimum_size.x = 250
+		nome.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r1.add_child(nome)
+		if S["primo"] == gi:
+			r1.add_child(UI.icona("res://assets/img/segnalini/primo.webp", 30))
+		if g["tipo"] != "hagal":
+			r1.add_child(UI.testo("%d PV" % g["pv"], 26, UI.ORO, true))
+		v.add_child(r1)
+		if g["tipo"] == "umano" and g["leader"] != "":
+			var bl := UI.testo(Dati.LEADER[g["leader"]]["nome"] + (" - ha rivelato" if g["rivelato"] else ""), 16, UI.GRIGIO)
+			bl.clip_text = true
+			bl.custom_minimum_size.x = larg - 40
+			v.add_child(bl)
+		var r2 := HBoxContainer.new()
+		r2.add_theme_constant_override("separation", 10)
+		if g["tipo"] != "hagal":
+			r2.add_child(UI.testo("Solari %d" % g["solari"], 19, Color(0.85, 0.85, 0.88)))
+			r2.add_child(UI.testo("Spezia %d" % g["spezia"], 19, UI.SPEZIA.lightened(0.2)))
+			r2.add_child(UI.testo("Acqua %d" % g["acqua"], 19, Color(0.5, 0.78, 1.0)))
+			r2.add_child(UI.testo("Intrighi %d" % g["intrighi"].size(), 19, UI.ORO))
+		r2.add_child(UI.testo("Agenti %d" % g["agenti"], 18))
+		v.add_child(r2)
+		var forza := m.forza(gi)
+		var t3 := "Guarnigione %d   Conflitto %d" % [g["guarn"], g["conf"]]
+		if g["conf"] > 0:
+			t3 += "   Forza %d" % forza
+		v.add_child(UI.testo(t3, 18, UI.SABBIA))
+		var r4 := HBoxContainer.new()
+		r4.add_theme_constant_override("separation", 6)
+		for f in Dati.FAZIONI:
+			var q := UI.testo("%s %d%s" % [Dati.NOME_FAZIONE[f].substr(0, 4), g["infl"][f], "A" if S["alleanze"][f] == gi else ""], 17, Dati.COL_FAZIONE[f].lightened(0.3))
+			q.custom_minimum_size.x = 92
+			r4.add_child(q)
+		var extra := ""
+		if g["consiglio"]:
+			extra += "Seggio "
+		if g["maestro"]:
+			extra += "Maestro"
+		if extra != "":
+			r4.add_child(UI.testo(extra, 15, UI.GRIGIO))
+		v.add_child(r4)
+		box_destra.add_child(p)
+	# diario
+	var n: int = 14 if diario_aperto else 5
+	var righe: Array = S["log"].slice(max(0, S["log"].size() - n))
+	var pd := UI.pannello(Color(0.06, 0.05, 0.04), Color(0.3, 0.24, 0.14), 8)
+	var vd := VBoxContainer.new()
+	vd.add_theme_constant_override("separation", 1)
+	pd.add_child(vd)
+	for t in righe:
+		vd.add_child(UI.paragrafo(t, larg - 30, 15, UI.GRIGIO))
+	box_destra.add_child(pd)
+	var rb := HBoxContainer.new()
+	rb.add_theme_constant_override("separation", 6)
+	rb.add_child(UI.bottone("Diario", func(): diario_aperto = not diario_aperto; _disegna_destra(), 120, 17, UI.SABBIA))
+	rb.add_child(UI.bottone("Vista 3D" if tavolo.due_d else "Vista 2D", func(): tavolo.imposta_2d(not tavolo.due_d); _disegna_destra(), 130, 17, UI.SABBIA))
+	rb.add_child(UI.bottone("Leader", _mostra_leader, 110, 17, UI.SABBIA))
+	rb.add_child(UI.bottone("Menu", _chiedi_menu, 100, 17, UI.SABBIA))
+	box_destra.add_child(rb)
+	if tv and codice_stanza != "":
+		box_destra.add_child(UI.testo("Stanza %s" % codice_stanza, 20, UI.ORO, true))
+
+func _mostra_leader() -> void:
+	if vista >= 0:
+		_anteprima(Dati.file_leader(m.S["G"][vista]["leader"]), [])
+
+func _chiedi_menu() -> void:
+	_finestra("Tornare al menu?", "La partita resta salvata: puoi riprenderla dal menu.", [
+		["Torna al menu", func(): rete.chiudi(); _menu()], ["Continua a giocare", func(): UI.svuota(strato_dialogo); _disegna_dialogo()]])
+
+func _disegna_mano() -> void:
+	UI.svuota(box_mano)
+	UI.svuota(box_azioni)
+	var S: Dictionary = m.S
+	var att = S["attesa"]
+	var msg := ""
+	if att == null:
+		lab_messaggio.text = ""
+		return
+	var tocca_a_me: bool = att["tipo"] != "fine" and _locale(att["g"])
+	if att["tipo"] == "fine":
+		msg = "La partita è finita."
+	elif not tocca_a_me:
+		msg = "In attesa di %s (dal telefono)." % m.nome(att["g"])
+	if vista < 0:
+		lab_messaggio.text = msg
+		return
+	var g: Dictionary = S["G"][vista]
+	var tipo: String = att["tipo"]
+	var intr_ok := []
+	if tocca_a_me:
+		for a in m.azioni():
+			if a["t"] == "intrigo":
+				intr_ok.append(a["i"])
+	# carte in mano
+	for i in g["mano"].size():
+		var id: String = g["mano"][i]
+		var b := UI.carta(Dati.file_carta(id), 186, _tocca_mano.bind(i))
+		if tocca_a_me and tipo == "turno" and S["stadio"] == "inizio":
+			if m.caselle_per_carta(vista, i).is_empty():
+				b.modulate = Color(0.55, 0.55, 0.55)
+			if i == carta_scelta:
+				b.modulate = Color(1.25, 1.2, 0.9)
+		box_mano.add_child(b)
+	# carte già giocate o rivelate in questo round
+	if not (g["giocate"] + g["rivelate"]).is_empty():
+		var sep := UI.testo("In gioco", 15, UI.GRIGIO)
+		box_mano.add_child(sep)
+		for id in g["giocate"] + g["rivelate"]:
+			var b := UI.carta(Dati.file_carta(id), 150, func(): _anteprima(Dati.file_carta(id), []))
+			b.modulate = Color(0.75, 0.75, 0.75)
+			box_mano.add_child(b)
+	# carte Intrigo
+	if not g["intrighi"].is_empty():
+		box_mano.add_child(UI.testo("Intrighi", 15, UI.GRIGIO))
+		for i in g["intrighi"].size():
+			var b := UI.carta(Dati.file_intrigo(g["intrighi"][i]), 170, _tocca_intrigo.bind(i))
+			b.modulate = Color.WHITE if i in intr_ok else Color(0.6, 0.6, 0.6)
+			box_mano.add_child(b)
+	var conta := UI.testo("Mazzo %d\nScarti %d" % [g["mazzo"].size(), g["scarti"].size()], 16, UI.GRIGIO)
+	box_mano.add_child(conta)
+	if g["leader"] == "paul" and not g["mazzo"].is_empty():
+		box_mano.add_child(UI.bottone("Prescienza", func(): _anteprima(Dati.file_carta(g["mazzo"][-1]), []), 150, 17, UI.SABBIA))
+	# pulsanti
+	if tocca_a_me:
+		match tipo:
+			"turno":
+				if S["stadio"] == "inizio":
+					msg = "%s: gioca una carta e scegli una casella, oppure rivela la mano. Agenti liberi: %d." % [g["nome"], g["agenti"]]
+					if carta_scelta >= 0:
+						msg = "Scegli una casella evidenziata sul tabellone per %s." % Dati.carta(g["mano"][carta_scelta])["nome"]
+					box_azioni.add_child(UI.bottone("Rivela\nla mano", func(): _conferma_rivela(), 170, 22))
+					if g["puo_passare"]:
+						box_azioni.add_child(UI.bottone("Passa", func(): _fai({"t": "passa"}), 130, 22, UI.SABBIA))
+				else:
+					msg = "%s: puoi giocare un Intrigo Trama oppure chiudere il turno." % g["nome"]
+					box_azioni.add_child(UI.bottone("Fine\ndel turno", func(): _fai({"t": "fine_turno"}), 170, 22))
+			"compra":
+				msg = "%s: hai %d persuasione. Tocca una carta della Fila per acquisirla. Spade rivelate: %d." % [g["nome"], g["pers"], g["spade"]]
+				box_azioni.add_child(UI.bottone("Fine\ndel turno", func(): _fai({"t": "fine_turno"}), 170, 22))
+			"combattimento":
+				msg = "%s: Combattimento. Gioca un Intrigo Combattimento oppure passa. La tua forza: %d." % [g["nome"], m.forza(vista)]
+				box_azioni.add_child(UI.bottone("Passo", func(): _fai({"t": "passa"}), 170, 24))
+			"scelta":
+				msg = att["titolo"]
+	for b in box_azioni.get_children():
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	lab_messaggio.text = msg
+
+func _conferma_rivela() -> void:
+	var g: Dictionary = m.S["G"][vista]
+	if g["agenti"] > 0 and not g["mano"].is_empty():
+		_finestra("Rivelare la mano?", "Hai ancora %d Agenti liberi. Dopo la Rivelazione non svolgi altri turni in questo round." % g["agenti"],
+			[["Sì, rivelo", func(): _fai({"t": "rivela"})], ["No, torno indietro", func(): UI.svuota(strato_dialogo)]])
+	else:
+		_fai({"t": "rivela"})
+
+func _tocca_mano(i: int) -> void:
+	var S: Dictionary = m.S
+	var att = S["attesa"]
+	var g: Dictionary = S["G"][vista]
+	if att != null and att["tipo"] == "turno" and S["stadio"] == "inizio" and att["g"] == vista:
+		if carta_scelta == i:
+			carta_scelta = -1
+			_anteprima(Dati.file_carta(g["mano"][i]), [])
+		else:
+			carta_scelta = i
+		var l: Array = m.caselle_per_carta(vista, carta_scelta) if carta_scelta >= 0 else []
+		_disegna_mano()
+		tavolo.evidenzia(l)
+		if carta_scelta >= 0 and l.is_empty():
+			lab_messaggio.text = "Con %s non puoi inviare Agenti adesso (nessuna casella disponibile o nessun Agente libero)." % Dati.carta(g["mano"][i])["nome"]
+	else:
+		_anteprima(Dati.file_carta(g["mano"][i]), [])
+
+func _tocca_intrigo(i: int) -> void:
+	var g: Dictionary = m.S["G"][vista]
+	var id: String = g["intrighi"][i]
+	var bottoni := []
+	var att = m.S["attesa"]
+	if att != null and att["tipo"] != "fine" and att["g"] == vista:
+		for a in m.azioni():
+			if a["t"] == "intrigo" and a["i"] == i:
+				bottoni.append(["Gioca questa carta", func(): _fai({"t": "intrigo", "i": i})])
+	_anteprima(Dati.file_intrigo(id), bottoni)
+
+func _casella(c: String) -> void:
+	if m == null or m.S["attesa"] == null:
+		return
+	var att: Dictionary = m.S["attesa"]
+	var d: Dictionary = Dati.CASELLE[c]
+	if att["tipo"] == "turno" and _locale(att["g"]) and carta_scelta >= 0 and c in m.caselle_per_carta(att["g"], carta_scelta):
+		_fai({"t": "agente", "carta": carta_scelta, "casella": c})
+		return
+	var t: String = d["nome"] + " (" + Dati.NOME_ICONA[d["ic"]] + ")"
+	var costo := m.costo_casella(max(vista, 0), c)
+	if not costo.is_empty():
+		t += " - costo: " + Motore.testo_costo(costo)
+	if att["tipo"] == "turno" and _locale(att["g"]) and carta_scelta >= 0:
+		var blocco := m.blocco_casella(att["g"], c, m.S["G"][att["g"]]["mano"][carta_scelta])
+		if blocco != "":
+			t += " - non puoi: " + blocco
+	lab_messaggio.text = t
+
+func _fai(a: Dictionary) -> void:
+	UI.svuota(strato_dialogo)
+	if m.fai(a):
+		_dopo_mossa()
+	else:
+		_ridisegna()
+
+# ------------------------------------------------------------------ finestre
+func _velo() -> Control:
+	UI.svuota(strato_dialogo)
+	var velo := ColorRect.new()
+	velo.color = Color(0, 0, 0, 0.62)
+	velo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	strato_dialogo.add_child(velo)
+	var centro := CenterContainer.new()
+	centro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	strato_dialogo.add_child(centro)
+	return centro
+
+func _finestra(titolo: String, testo: String, bottoni: Array) -> void:
+	var centro := _velo()
+	var p := UI.pannello(Color(0.09, 0.07, 0.055), UI.ORO.darkened(0.2), 24)
+	centro.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	p.add_child(v)
+	var t := UI.paragrafo(titolo, 700, 30, UI.ORO)
+	t.add_theme_font_override("font", UI.font_titoli)
+	v.add_child(t)
+	if testo != "":
+		v.add_child(UI.paragrafo(testo, 700, 22))
+	for b in bottoni:
+		v.add_child(UI.bottone(b[0], b[1], 700, 24))
+
+func _anteprima(file: String, bottoni: Array) -> void:
+	var centro := _velo()
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	centro.add_child(v)
+	var alt: float = min(760.0, size.y - 240.0)
+	var c := UI.carta(file, alt, func(): UI.svuota(strato_dialogo); _disegna_dialogo())
+	c.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(c)
+	for b in bottoni:
+		var bt := UI.bottone(b[0], b[1], 460, 26)
+		bt.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(bt)
+	var ch := UI.bottone("Chiudi", func(): UI.svuota(strato_dialogo); _disegna_dialogo(), 300, 24, UI.SABBIA)
+	ch.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(ch)
+
+func _disegna_dialogo() -> void:
+	UI.svuota(strato_dialogo)
+	if m == null or m.S["attesa"] == null:
+		return
+	var att: Dictionary = m.S["attesa"]
+	if att["tipo"] == "fine":
+		_fine()
+		return
+	if att["tipo"] != "scelta" or not _locale(att["g"]):
+		return
+	var centro := _velo()
+	strato_dialogo.get_child(0).color = Color(0, 0, 0, 0.35)
+	var p := UI.pannello(Color(0.09, 0.07, 0.055), UI.ORO.darkened(0.2), 22)
+	centro.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	p.add_child(v)
+	var chi := ""
+	if m.umani().size() > 1:
+		chi = m.nome(att["g"]) + " - "
+	var t := UI.paragrafo(chi + att["titolo"], 760, 28, UI.ORO)
+	t.add_theme_font_override("font", UI.font_titoli)
+	v.add_child(t)
+	var op: Array = att["op"]
+	var con_carte := false
+	for o in op:
+		if o.has("carta") or o.has("intrigo"):
+			con_carte = true
+	if con_carte:
+		var sc := ScrollContainer.new()
+		sc.custom_minimum_size = Vector2(min(1100.0, 190.0 * op.size() + 20), 330)
+		sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		v.add_child(sc)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 10)
+		sc.add_child(h)
+		for i in op.size():
+			var o: Dictionary = op[i]
+			var col := VBoxContainer.new()
+			col.custom_minimum_size.x = 180
+			if o.has("carta"):
+				col.add_child(UI.carta(Dati.file_carta(o["carta"]), 230, _fai.bind({"t": "scelta", "i": i})))
+			elif o.has("intrigo"):
+				col.add_child(UI.carta(Dati.file_intrigo(o["intrigo"]), 230, _fai.bind({"t": "scelta", "i": i})))
+			var bt := UI.bottone(o["t"], _fai.bind({"t": "scelta", "i": i}), 180, 15)
+			bt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			bt.custom_minimum_size = Vector2(180, 70)
+			col.add_child(bt)
+			h.add_child(col)
+	else:
+		var numeri: bool = op.size() > 0 and op[0].has("n") and str(op[0]["t"]).length() <= 2
+		if numeri or op.size() > 8:
+			var g := GridContainer.new()
+			g.columns = 6 if numeri else 3
+			g.add_theme_constant_override("h_separation", 8)
+			g.add_theme_constant_override("v_separation", 8)
+			for i in op.size():
+				g.add_child(UI.bottone(op[i]["t"], _fai.bind({"t": "scelta", "i": i}), 110 if numeri else 300, 30 if numeri else 19))
+			v.add_child(g)
+		else:
+			for i in op.size():
+				v.add_child(UI.bottone(op[i]["t"], _fai.bind({"t": "scelta", "i": i}), 760, 23))
+	v.add_child(UI.bottone("Guarda il tabellone", func(): UI.svuota(strato_dialogo); _bottone_scelta(), 760, 19, UI.SABBIA))
+
+## Dopo aver chiuso la scelta per guardare il tabellone, un pulsante la riapre
+func _bottone_scelta() -> void:
+	UI.svuota(box_azioni)
+	box_azioni.add_child(UI.bottone("Torna\nalla scelta", _disegna_dialogo, 190, 22))
+
+func _fine() -> void:
+	var cl := m.classifica()
+	var righe := ""
+	for k in cl.size():
+		var g: Dictionary = m.S["G"][cl[k]]
+		righe += "%d. %s - %d Punti Vittoria (spezia %d, solari %d, acqua %d)\n" % [k + 1, g["nome"], g["pv"], g["spezia"], g["solari"], g["acqua"]]
+	var v: Dictionary = m.S["G"][cl[0]]
+	var titolo := "Vince %s" % v["nome"]
+	if m.S["modo"] == "solitario":
+		titolo = "Hai vinto!" if v["tipo"] == "umano" else "Vince il Rivale %s" % v["nome"]
+	_finestra(titolo, righe, [["Guarda il tabellone", func(): UI.svuota(strato_dialogo); _bottone_scelta()], ["Torna al menu", func(): rete.chiudi(); _menu()]])
+
+# ================================================================== stato per i telefoni
+func _f(percorso: String) -> String:
+	return percorso.replace("res://assets/", "")
+
+func _pubblica() -> void:
+	if not tv or m == null or codice_stanza == "":
+		return
+	var S: Dictionary = m.S
+	var att = S["attesa"]
+	var gioc := []
+	for gi in S["G"].size():
+		var g: Dictionary = S["G"][gi]
+		gioc.append({"nome": g["nome"], "col": g["colore"], "tipo": g["tipo"], "pv": g["pv"], "solari": g["solari"], "spezia": g["spezia"], "acqua": g["acqua"],
+			"agenti": g["agenti"], "guarn": g["guarn"], "conf": g["conf"], "forza": m.forza(gi), "infl": g["infl"], "intrighi": g["intrighi"].size(),
+			"rivelato": g["rivelato"], "pers": g["pers"], "leader": g["leader"]})
+	var mani := {}
+	for gi in remoti:
+		var g: Dictionary = S["G"][gi]
+		var mano := []
+		for id in g["mano"]:
+			mano.append({"nome": Dati.carta(id)["nome"], "img": _f(Dati.file_carta(id))})
+		var intr := []
+		for id in g["intrighi"]:
+			intr.append({"nome": Dati.INTRIGHI[id]["nome"], "img": _f(Dati.file_intrigo(id))})
+		mani[remoti[gi]] = {"posto": gi, "mano": mano, "intrighi": intr, "mazzo": g["mazzo"].size(), "scarti": g["scarti"].size(),
+			"leader_img": _f(Dati.file_leader(g["leader"]))}
+	var d := {"n": contatore, "round": S["round"], "fase": S["fase"], "G": gioc, "mani": mani, "log": S["log"].slice(max(0, S["log"].size() - 6)),
+		"conflitto": {"nome": Dati.CONFLITTI[S["conflitto"]]["nome"], "img": _f(Dati.file_conflitto(S["conflitto"]))} if S["conflitto"] != "" else {}, "att": null}
+	if att != null:
+		if att["tipo"] == "fine":
+			var cl := []
+			for gi in m.classifica():
+				cl.append({"nome": m.nome(gi), "pv": S["G"][gi]["pv"]})
+			d["att"] = {"tipo": "fine", "classifica": cl}
+		elif remoti.has(int(att["g"])):
+			d["att"] = _menu_telefono(att)
+		else:
+			d["att"] = {"tipo": "aspetta", "chi": m.nome(att["g"])}
+	rete.stato(d)
+
+## Le scelte possibili, già pronte da mostrare sul telefono di chi deve decidere
+func _menu_telefono(att: Dictionary) -> Dictionary:
+	var S: Dictionary = m.S
+	var gi: int = att["g"]
+	var g: Dictionary = S["G"][gi]
+	var r := {"tipo": att["tipo"], "uid": remoti[gi], "titolo": "", "carte": [], "op": []}
+	var az := m.azioni()
+	match att["tipo"]:
+		"turno":
+			r["titolo"] = "Tocca a te: gioca una carta oppure rivela la mano" if S["stadio"] == "inizio" else "Puoi giocare un Intrigo o chiudere il turno"
+			if S["stadio"] == "inizio":
+				for i in g["mano"].size():
+					var cas := []
+					for c in m.caselle_per_carta(gi, i):
+						var dc: Dictionary = Dati.CASELLE[c]
+						var costo := m.costo_casella(gi, c)
+						cas.append({"nome": dc["nome"], "ic": dc["ic"], "costo": Motore.testo_costo(costo), "a": {"t": "agente", "carta": i, "casella": c}})
+					r["carte"].append({"nome": Dati.carta(g["mano"][i])["nome"], "img": _f(Dati.file_carta(g["mano"][i])), "caselle": cas})
+		"compra":
+			r["titolo"] = "Hai %d persuasione: acquisisci carte oppure chiudi il turno" % g["pers"]
+		"combattimento":
+			r["titolo"] = "Combattimento: gioca un Intrigo oppure passa (forza %d)" % m.forza(gi)
+		"scelta":
+			r["titolo"] = att["titolo"]
+	for a in az:
+		var o := {"a": a, "t": "", "img": ""}
+		match a["t"]:
+			"agente":
+				continue
+			"rivela":
+				o["t"] = "Rivela la mano"
+			"passa":
+				o["t"] = "Passo"
+			"fine_turno":
+				o["t"] = "Fine del turno"
+			"intrigo":
+				o["t"] = "Gioca " + Dati.INTRIGHI[g["intrighi"][a["i"]]]["nome"]
+				o["img"] = _f(Dati.file_intrigo(g["intrighi"][a["i"]]))
+			"compra":
+				o["t"] = "Acquisisci " + Dati.carta(a["id"])["nome"]
+				o["img"] = _f(Dati.file_carta(a["id"]))
+			"scelta":
+				var x: Dictionary = att["op"][a["i"]]
+				o["t"] = x["t"]
+				if x.has("carta"):
+					o["img"] = _f(Dati.file_carta(x["carta"]))
+				elif x.has("intrigo"):
+					o["img"] = _f(Dati.file_intrigo(x["intrigo"]))
+		r["op"].append(o)
+	return r
+
+
+## Codice QR disegnato dal gioco (i moduli arrivano dalla pagina web)
+class QR extends Control:
+	var dati := ""
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color.WHITE)
+		if dati == "":
+			return
+		var n := int(round(sqrt(float(dati.length()))))
+		var lato: float = min(size.x, size.y) - 24.0
+		var q := lato / n
+		for y in n:
+			for x in n:
+				if dati[y * n + x] == "1":
+					draw_rect(Rect2(12 + x * q, 12 + y * q, q + 0.5, q + 0.5), Color.BLACK)

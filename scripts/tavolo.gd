@@ -1,0 +1,370 @@
+class_name Tavolo
+extends SubViewportContainer
+## Il tabellone: vista 3D (orbita, pan, zoom anche con le dita) oppure tavolo 2D dall'alto per la TV.
+## Le pedine restano ferme sul tavolo, non girano verso la camera.
+
+signal casella_toccata(id: String)
+
+const LATO := 20.0
+var vp: SubViewport
+var cam: Camera3D
+var pezzi: Node3D
+var segni: Node3D
+var S: Dictionary = {}
+var evidenziate: Array = []
+var due_d := false
+# camera
+var centro := Vector3(0.0, 0, 0.9)
+var dist := 28.5
+var giro := 0.0
+var alza := 1.12
+# gesti
+var tocchi := {}
+var mosso := 0.0
+var premuto := false
+var destro := false
+var ultimo_agente := ""
+var mesh_agente: Mesh
+var mesh_mentat: Mesh
+var tempo := 0.0
+
+func _ready() -> void:
+	stretch = true
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	vp = SubViewport.new()
+	vp.msaa_3d = Viewport.MSAA_2X
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(vp)
+	var mondo := Node3D.new()
+	vp.add_child(mondo)
+	# ambiente morbido: niente bianchi bruciati
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.045, 0.035, 0.03)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.86, 0.8, 0.72)
+	env.ambient_light_energy = 0.62
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 1.6
+	var we := WorldEnvironment.new()
+	we.environment = env
+	mondo.add_child(we)
+	var sole := DirectionalLight3D.new()
+	sole.rotation_degrees = Vector3(-58, 35, 0)
+	sole.light_energy = 0.55
+	sole.light_color = Color(1.0, 0.93, 0.82)
+	sole.shadow_enabled = true
+	sole.shadow_opacity = 0.55
+	mondo.add_child(sole)
+	cam = Camera3D.new()
+	cam.fov = 38
+	cam.far = 200
+	mondo.add_child(cam)
+	# tabellone: immagine originale, non illuminata (resta com'è stampata)
+	var piano := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(LATO, LATO)
+	piano.mesh = pm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = load("res://assets/img/tabellone.webp")
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.92, 0.92, 0.92)
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	piano.material_override = mat
+	mondo.add_child(piano)
+	# bordo e tavolo
+	var bordo := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(LATO + 0.5, 0.3, LATO + 0.5)
+	bordo.mesh = bm
+	bordo.position.y = -0.16
+	bordo.material_override = _mat(Color(0.1, 0.075, 0.05), 0.9)
+	mondo.add_child(bordo)
+	var tavolo := MeshInstance3D.new()
+	var tm := PlaneMesh.new()
+	tm.size = Vector2(90, 90)
+	tavolo.mesh = tm
+	tavolo.position.y = -0.31
+	tavolo.material_override = _mat(Color(0.17, 0.12, 0.085), 1.0)
+	mondo.add_child(tavolo)
+	pezzi = Node3D.new()
+	mondo.add_child(pezzi)
+	segni = Node3D.new()
+	mondo.add_child(segni)
+	mesh_agente = load("res://assets/modelli/agente.obj")
+	mesh_mentat = load("res://assets/modelli/mentat.obj")
+	_camera()
+
+func _mat(c: Color, ruv := 0.75) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = ruv
+	m.metallic_specular = 0.25
+	return m
+
+static func p3(fr: Array, y := 0.0) -> Vector3:
+	return Vector3((fr[0] - 0.5) * LATO, y, (fr[1] - 0.5) * LATO)
+
+func imposta_2d(si: bool) -> void:
+	due_d = si
+	if si:
+		centro = Vector3.ZERO
+	else:
+		centro = Vector3(0.0, 0, 0.9)
+	_camera()
+
+func _camera() -> void:
+	if cam == null:
+		return
+	if due_d:
+		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		cam.size = clamp(dist * 0.8, 6.0, 21.0)
+		cam.position = centro + Vector3(0, 40, 0)
+		cam.rotation_degrees = Vector3(-90, 0, 0)
+		return
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	alza = clamp(alza, 0.35, 1.5)
+	dist = clamp(dist, 6.0, 46.0)
+	centro.x = clamp(centro.x, -11.0, 11.0)
+	centro.z = clamp(centro.z, -11.0, 11.0)
+	var d := Vector3(sin(giro) * cos(alza), sin(alza), cos(giro) * cos(alza)) * dist
+	cam.position = centro + d
+	cam.look_at(centro, Vector3.UP)
+
+# ------------------------------------------------------------------ gesti: mouse e dita
+func _gui_input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch:
+		if e.pressed:
+			tocchi[e.index] = e.position
+			if tocchi.size() == 1:
+				mosso = 0.0
+		else:
+			var era_uno: bool = tocchi.size() == 1
+			tocchi.erase(e.index)
+			if era_uno and mosso < 14.0:
+				_tocco(e.position)
+		accept_event()
+	elif e is InputEventScreenDrag:
+		if tocchi.size() >= 2 and tocchi.has(e.index):
+			var ids := tocchi.keys()
+			var a: Vector2 = tocchi[ids[0]]
+			var b: Vector2 = tocchi[ids[1]]
+			tocchi[e.index] = e.position
+			var a2: Vector2 = tocchi[ids[0]]
+			var b2: Vector2 = tocchi[ids[1]]
+			# pizzico: zoom; torsione: rotazione; due dita insieme: inclinazione
+			var prima := a.distance_to(b)
+			var dopo := a2.distance_to(b2)
+			if prima > 1.0:
+				dist *= prima / max(1.0, dopo)
+			if not due_d:
+				giro -= (b - a).angle_to(b2 - a2)
+				alza += ((a2.y + b2.y) - (a.y + b.y)) * 0.002
+			mosso += 99.0
+			_camera()
+		elif tocchi.has(e.index):
+			tocchi[e.index] = e.position
+			mosso += e.relative.length()
+			_sposta(e.relative)
+		accept_event()
+	elif e is InputEventMouseButton:
+		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
+			dist *= 0.9
+			_camera()
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			dist *= 1.1
+			_camera()
+		elif e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				premuto = true
+				mosso = 0.0
+			else:
+				if premuto and mosso < 8.0 and tocchi.is_empty():
+					_tocco(e.position)
+				premuto = false
+		elif e.button_index == MOUSE_BUTTON_RIGHT or e.button_index == MOUSE_BUTTON_MIDDLE:
+			destro = e.pressed
+	elif e is InputEventMouseMotion and tocchi.is_empty():
+		if destro and not due_d:
+			giro -= e.relative.x * 0.006
+			alza += e.relative.y * 0.005
+			_camera()
+		elif premuto:
+			mosso += e.relative.length()
+			_sposta(e.relative)
+	elif e is InputEventMagnifyGesture:
+		dist /= e.factor
+		_camera()
+	elif e is InputEventPanGesture:
+		_sposta(-e.delta * 12.0)
+
+func _sposta(rel: Vector2) -> void:
+	var k: float = dist * 0.0016 * (1080.0 / max(200.0, size.y))
+	if due_d:
+		k = cam.size / max(200.0, size.y)
+		centro += Vector3(-rel.x, 0, -rel.y) * k
+	else:
+		var dx := Vector3(cos(giro), 0, -sin(giro))
+		var dz := Vector3(sin(giro), 0, cos(giro))
+		centro += (-dx * rel.x - dz * rel.y) * k
+	_camera()
+
+func _tocco(pos: Vector2) -> void:
+	# dal punto dello schermo al piano del tabellone
+	var scala := Vector2(vp.size) / size
+	var p := pos * scala
+	var da := cam.project_ray_origin(p)
+	var dir := cam.project_ray_normal(p)
+	if abs(dir.y) < 0.0001:
+		return
+	var t := -da.y / dir.y
+	if t < 0:
+		return
+	var q := da + dir * t
+	var meglio := ""
+	var dmin := 1.25
+	for c in Dati.CASELLE:
+		var d := q.distance_to(p3(Dati.CASELLE[c]["pos"]))
+		if d < dmin:
+			dmin = d
+			meglio = c
+	if meglio != "":
+		casella_toccata.emit(meglio)
+
+# ------------------------------------------------------------------ pedine
+func evidenzia(l: Array) -> void:
+	evidenziate = l
+	for n in segni.get_children():
+		n.queue_free()
+	for c in l:
+		var m := MeshInstance3D.new()
+		var t := TorusMesh.new()
+		t.inner_radius = 0.62
+		t.outer_radius = 0.78
+		t.rings = 24
+		t.ring_segments = 8
+		m.mesh = t
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(1.0, 0.82, 0.25)
+		mat.emission_enabled = true
+		mat.emission = Color(1.0, 0.7, 0.15)
+		mat.emission_energy_multiplier = 0.9
+		m.material_override = mat
+		m.position = p3(Dati.CASELLE[c]["pos"], 0.06)
+		segni.add_child(m)
+
+func _process(d: float) -> void:
+	tempo += d
+	var s := 1.0 + sin(tempo * 4.0) * 0.07
+	for n in segni.get_children():
+		n.scale = Vector3(s, 1, s)
+
+func _cubo(pos: Vector3, col: Color, lato := 0.26) -> void:
+	var m := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = Vector3(lato, lato, lato)
+	m.mesh = b
+	m.material_override = _mat(col, 0.6)
+	m.position = pos + Vector3(0, lato * 0.5, 0)
+	pezzi.add_child(m)
+
+func _disco(pos: Vector3, col: Color, raggio := 0.2, alto := 0.1) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = raggio
+	c.bottom_radius = raggio
+	c.height = alto
+	c.radial_segments = 20
+	m.mesh = c
+	m.material_override = _mat(col, 0.5)
+	m.position = pos + Vector3(0, alto * 0.5, 0)
+	pezzi.add_child(m)
+	return m
+
+func _scritta(pos: Vector3, testo: String, col := Color.WHITE, px := 0.012) -> void:
+	# scritta stesa sul tabellone, non gira verso la camera
+	var l := Label3D.new()
+	l.text = testo
+	l.font = UI.font_titoli
+	l.font_size = 64
+	l.pixel_size = px
+	l.modulate = col
+	l.outline_size = 14
+	l.outline_modulate = Color(0, 0, 0, 0.9)
+	l.rotation_degrees = Vector3(-90, 0, 0)
+	l.position = pos
+	pezzi.add_child(l)
+
+func aggiorna(stato: Dictionary) -> void:
+	S = stato
+	for n in pezzi.get_children():
+		n.queue_free()
+	if S.is_empty():
+		return
+	var G: Array = S["G"]
+	var col := []
+	for g in G:
+		col.append(Dati.COL_GIOCATORE[g["colore"]])
+	# Agenti sulle caselle
+	for c in S["caselle"]:
+		var l: Array = S["caselle"][c]
+		for k in l.size():
+			var m := MeshInstance3D.new()
+			m.mesh = mesh_agente
+			m.material_override = _mat(col[l[k]], 0.45)
+			m.scale = Vector3(0.95, 0.95, 0.95)
+			m.position = p3(Dati.CASELLE[c]["pos"]) + Vector3((k - (l.size() - 1) * 0.5) * 0.7, 0, 0.05)
+			m.rotation.y = 0.35
+			pezzi.add_child(m)
+	# Mentat sulla sua casella finché nessuno lo prende
+	if S["mentat"] == -1:
+		var m := MeshInstance3D.new()
+		m.mesh = mesh_mentat
+		m.material_override = _mat(Color(0.12, 0.12, 0.14), 0.4)
+		m.scale = Vector3(0.9, 0.9, 0.9)
+		m.position = p3(Dati.POS_MENTAT)
+		pezzi.add_child(m)
+	# spezia bonus dei Creatori
+	for c in S["bonus"]:
+		var n: int = S["bonus"][c]
+		for k in min(n, 6):
+			_disco(p3(Dati.POS_BONUS[c]) + Vector3(0, k * 0.1, 0), Color(0.93, 0.42, 0.08), 0.24, 0.09)
+		if n > 0:
+			_scritta(p3(Dati.POS_BONUS[c], 0.02) + Vector3(0.62, 0, 0), "+%d" % n, Color(1, 0.85, 0.5))
+	# bandiere del controllo
+	for c in S["controllo"]:
+		var p: int = S["controllo"][c]
+		if p != -1:
+			var base := p3(Dati.POS_BANDIERA[c])
+			var asta := _disco(base, Color(0.2, 0.2, 0.2), 0.035, 0.9)
+			var m := MeshInstance3D.new()
+			var b := BoxMesh.new()
+			b.size = Vector3(0.5, 0.32, 0.03)
+			m.mesh = b
+			m.material_override = _mat(col[p], 0.6)
+			m.position = base + Vector3(0.27, 0.72, 0)
+			pezzi.add_child(m)
+	# influenza, Punti Vittoria, guarnigioni e truppe nel Conflitto
+	for gi in G.size():
+		var g: Dictionary = G[gi]
+		var dx := (gi - (G.size() - 1) * 0.5) * 0.34
+		for f in Dati.FAZIONI:
+			var b: Array = Dati.POS_INFLUENZA[f]
+			_cubo(p3([b[0], b[1] - g["infl"][f] * Dati.PASSO_INFLUENZA]) + Vector3(dx, 0, 0), col[gi], 0.24)
+			if S["alleanze"][f] == gi:
+				_disco(p3([b[0] + 0.035, b[1] - 6.6 * Dati.PASSO_INFLUENZA]), col[gi], 0.3, 0.08)
+		if g["tipo"] != "hagal":
+			_disco(p3([Dati.POS_PV0[0], Dati.POS_PV0[1] - min(g["pv"], 12) * Dati.PASSO_PV]) + Vector3(dx * 0.9, 0, 0), col[gi], 0.15, 0.2)
+		var pg := p3(Dati.POS_GUARNIGIONI[gi])
+		for k in g["guarn"]:
+			_cubo(pg + Vector3((k % 4 - 1.5) * 0.36, 0, (int(k / 4) - 1) * 0.36), col[gi])
+		if g["guarn"] > 0:
+			_scritta(pg + Vector3(0, 0.02, 1.0), str(g["guarn"]), col[gi].lightened(0.45), 0.01)
+		var pc := p3(Dati.POS_CONFLITTO) + (pg - p3(Dati.POS_CONFLITTO)) * 0.3
+		for k in g["conf"]:
+			_cubo(pc + Vector3((k % 4 - 1.5) * 0.34, 0, (int(k / 4) - 0.5) * 0.34), col[gi].lightened(0.12))
+		if g["consiglio"]:
+			_disco(p3(Dati.POS_CONSIGLIO[gi]), col[gi], 0.2, 0.14)
+	# la Voce
+	if S["voce"].has("c"):
+		_scritta(p3(Dati.CASELLE[S["voce"]["c"]]["pos"], 0.03) + Vector3(0, 0, 0.75), "VIETATA", Color(0.9, 0.6, 1.0), 0.008)
