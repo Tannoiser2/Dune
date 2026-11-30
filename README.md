@@ -23,4 +23,4 @@ Non parte a ogni modifica: Actions, *Pubblica*, *Run workflow*, oppure un commit
 
 ## Da fare
 
-Ci sono già Ascesa di Ix e Immortalità (si accendono dal menu, o con `?ix=1&imm=1` nell'indirizzo). Restano: grafica italiana delle carte delle espansioni (per ora testo italiano sotto la carta), Bloodlines, Uprising.
+Ci sono già Ascesa di Ix, Immortalità e Bloodlines nella forma prevista per il gioco base (si accendono dal menu, o con `?ix=1&imm=1&bl=1` nell'indirizzo). Restano: grafica italiana delle carte delle espansioni (per ora testo italiano sotto la carta) e Uprising.

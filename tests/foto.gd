@@ -98,4 +98,22 @@ func _giro() -> void:
 	await scatta("g_imm_plancia")
 	main._anteprima(Dati.file_carta("ghola"), [])
 	await scatta("h_imm_carta")
+	# Bloodlines con le altre due espansioni
+	main.scelte["bl"] = true
+	main._menu_solitario()
+	await scatta("i_bl_menu")
+	main._avvia({"modo": "solitario", "giocatori": [{"nome": "Tu", "leader": "tuek"}], "rivali": ["piter_bl", "rabban"], "difficolta": "mercenario", "seme": 51, "ix": true, "imm": true, "bl": true})
+	m = main.m
+	for k in 900:
+		if m.S["attesa"] == null or m.S["attesa"]["tipo"] == "fine" or m.S["round"] >= 6:
+			break
+		var az = m.azioni()
+		m.fai(az[rng.randi() % az.size()])
+	main._dopo_mossa()
+	await scatta("j_bl_partita")
+	main._finestra_sardaukar()
+	await scatta("k_bl_sardaukar")
+	main._avvia({"modo": "solitario", "giocatori": [{"nome": "Tu", "leader": "duncan"}], "rivali": ["piter_bl", "tuek"], "difficolta": "mercenario", "seme": 52, "bl": true})
+	main._dopo_mossa()
+	await scatta("l_bl_solo")
 	quit()

@@ -29,6 +29,7 @@ var mesh_mentat: Mesh
 var mesh_soldato: Mesh
 var mat_tabellone: StandardMaterial3D
 var piano_ix: MeshInstance3D
+var piano_tuek: MeshInstance3D
 var con_ix := false
 var tempo := 0.0
 
@@ -91,6 +92,19 @@ func _ready() -> void:
 	piano_ix.position = p3([DatiIx.PLANCIA[0] + DatiIx.PLANCIA[2] * 0.5, DatiIx.PLANCIA[1] + DatiIx.PLANCIA[2] * 0.508], 0.01)
 	piano_ix.visible = false
 	mondo.add_child(piano_ix)
+	# tessera del Sietch di Tuek, sotto il tabellone (solo se un giocatore usa Esmar Tuek)
+	piano_tuek = MeshInstance3D.new()
+	var ptk := PlaneMesh.new()
+	ptk.size = Vector2(4.4, 2.5)
+	piano_tuek.mesh = ptk
+	var mtk := StandardMaterial3D.new()
+	mtk.albedo_texture = load("res://assets/img/bl/tuek.webp")
+	mtk.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mtk.albedo_color = Color(0.92, 0.92, 0.92)
+	piano_tuek.material_override = mtk
+	piano_tuek.position = p3([0.5, 1.075], 0.01)
+	piano_tuek.visible = false
+	mondo.add_child(piano_tuek)
 	# bordo e tavolo
 	var bordo := MeshInstance3D.new()
 	var bm := BoxMesh.new()
@@ -146,7 +160,7 @@ func _camera() -> void:
 	alza = clamp(alza, 0.35, 1.5)
 	dist = clamp(dist, 6.0, 46.0)
 	centro.x = clamp(centro.x, -11.0, 17.0)
-	centro.z = clamp(centro.z, -11.0, 11.0)
+	centro.z = clamp(centro.z, -11.0, 13.0)
 	var d := Vector3(sin(giro) * cos(alza), sin(alza), cos(giro) * cos(alza)) * dist
 	cam.position = centro + d
 	cam.look_at(centro, Vector3.UP)
@@ -338,6 +352,12 @@ func aggiorna(stato: Dictionary) -> void:
 		centro.x = 1.7 if con_ix else 0.0
 		dist = 31.5 if con_ix else 28.5
 		_camera()
+	if S.get("tuek", false) != piano_tuek.visible:
+		# con la tessera del Sietch di Tuek l'inquadratura scende un po'
+		piano_tuek.visible = S.get("tuek", false)
+		centro.z = 2.2 if piano_tuek.visible else 0.9
+		dist += 2.5 if piano_tuek.visible else -2.5
+		_camera()
 	var G: Array = S["G"]
 	var col := []
 	for g in G:
@@ -362,6 +382,8 @@ func aggiorna(stato: Dictionary) -> void:
 		pezzi.add_child(m)
 	# spezia bonus dei Creatori
 	for c in S["bonus"]:
+		if c == "tuek":
+			continue
 		var n: int = S["bonus"][c]
 		for k in min(n, 6):
 			_disco(p3(Dati.POS_BONUS[c]) + Vector3(0, k * 0.1, 0), Color(0.93, 0.42, 0.08), 0.24, 0.09)
@@ -403,6 +425,8 @@ func aggiorna(stato: Dictionary) -> void:
 			_disco(p3(DatiIx.POS_CONSIGLIO[gi] if con_ix else Dati.POS_CONSIGLIO[gi]), col[gi], 0.2, 0.14)
 	if con_ix:
 		_pezzi_ix(G, col)
+	if S.get("bl", false):
+		_pezzi_bl(G, col)
 	# la Voce
 	if S["voce"].has("c"):
 		_scritta(p3(Dati.casella(S["voce"]["c"])["pos"], 0.03) + Vector3(0, 0, 0.75), "VIETATA", Color(0.9, 0.6, 1.0), 0.008)
@@ -461,3 +485,42 @@ func _pezzi_ix(G: Array, col: Array) -> void:
 		m.material_override = mt
 		m.position = p3(DatiIx.POS_TECH[k], 0.03 + pila.size() * 0.012)
 		pezzi.add_child(m)
+
+## Comandante Sardaukar: pedina alta e chiara con la base nel colore di chi lo possiede
+func _comandante(pos: Vector3, c: Color) -> void:
+	_disco(pos, c, 0.2, 0.08)
+	var m := MeshInstance3D.new()
+	var b := CylinderMesh.new()
+	b.top_radius = 0.07
+	b.bottom_radius = 0.15
+	b.height = 0.62
+	b.radial_segments = 6
+	m.mesh = b
+	m.material_override = _mat(Color(0.86, 0.84, 0.8), 0.45)
+	m.position = pos + Vector3(0, 0.39, 0)
+	pezzi.add_child(m)
+
+func _pezzi_bl(G: Array, col: Array) -> void:
+	for c in S["sard_caselle"]:
+		_comandante(p3(Dati.casella(c)["pos"]) + Vector3(0.75, 0, -0.35), Color(0.35, 0.33, 0.3))
+	for gi in G.size():
+		var g: Dictionary = G[gi]
+		var pg := p3(Dati.POS_GUARNIGIONI[gi])
+		for k in g["sard_guarn"]:
+			_comandante(pg + Vector3(-0.75 + k * 0.5, 0, 0.85), col[gi])
+		var pc := p3(Dati.POS_CONFLITTO) + (pg - p3(Dati.POS_CONFLITTO)) * 0.3
+		for k in g["sard_conf"]:
+			_comandante(pc + Vector3(-0.6 + k * 0.5, 0, -0.7), col[gi].lightened(0.12))
+		if g["duncan_conf"] > 0:
+			var m := MeshInstance3D.new()
+			m.mesh = mesh_agente
+			m.material_override = _mat(col[gi], 0.45)
+			m.position = pc + Vector3(0.9, 0, -0.5)
+			pezzi.add_child(m)
+	if S.get("tuek", false):
+		var n: int = S["bonus"]["tuek"]
+		var pt := p3([0.5, 1.075])
+		for k in min(n, 6):
+			_disco(pt + Vector3(1.75, k * 0.1, 0.6), Color(0.93, 0.42, 0.08), 0.24, 0.09)
+		if n > 0:
+			_scritta(pt + Vector3(2.5, 0.02, 0.6), "+%d" % n, Color(1, 0.85, 0.5))
