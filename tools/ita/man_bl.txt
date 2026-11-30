@@ -173,3 +173,9 @@ TB|30,58,425,85
 -4
 @39,154,98,173 c:13|>spendere
 @130,154,227,173 c:13|<per pescarla.
+# bl/hag_tuek
+0|SIETCH DI TUEK
+-1,2
+@328,72,474,87;290,91,474,106 c:9|Usala solo se Esmar Tuek è in gioco.
+3+4+5|Se il Sietch di Tuek non ha spezia bonus, rivela un'altra carta.
+6+7|e tutta la spezia bonus del Sietch di Tuek.

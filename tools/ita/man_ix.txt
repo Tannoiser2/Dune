@@ -194,3 +194,5 @@ TB|30,36,368,66
 @157,93,284,123 c:17|>Elimina
 @324,93,428,123 c:17|<Metti un
 1+2+3+4+5|numero qualsiasi di tue carte Intrigo in fondo al mazzo Intrighi, poi pesca altrettante carte Intrigo.
+# ix/epico
+TB|42,24,260,45

@@ -21,6 +21,7 @@ for cur,id,nome,f,l in sez('dati_imm.gd'):
         N['imm/%s.webp'%f]=nome
         if cur=='INTRIGHI': TIPI['imm/%s.webp'%f]=re.search(r'"tipo": "(\w+)"',l).group(1)
 N['imm/sperimentazione.webp']='Sperimentazione'
+N['ix/epico.webp']='Controllo della Spezia'
 for cur,id,nome,f,l in sez('dati_bl.gd'):
     if cur=='ABILITA': N['bl/ab_%s.webp'%id]=nome
     elif f is None: continue

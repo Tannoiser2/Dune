@@ -24,7 +24,7 @@ func _init() -> void:
 				var ld: Array = Dati.ordine_leader()
 				gioc.append({"nome": "G%d" % (k + 1), "leader": ld[(p + k * 3) % ld.size()]})
 			var diff: String = Dati.DIFFICOLTA.keys()[p % 4]
-			var m := Motore.nuova({"modo": conf[0], "giocatori": gioc, "rivali": ["memnon", "rabban"] if p % 2 == 0 else (["rhombur", "hundro"] if p % 4 == 1 else (["piter_bl", "tuek"] if p % 4 == 3 else ["leto", "barone"])), "difficolta": diff, "seme": 1000 + p * 7 + conf[1], "ix": p % 2 == 1, "imm": p % 3 != 0, "bl": p % 4 >= 2})
+			var m := Motore.nuova({"modo": conf[0], "giocatori": gioc, "rivali": ["memnon", "rabban"] if p % 2 == 0 else (["rhombur", "hundro"] if p % 4 == 1 else (["piter_bl", "tuek"] if p % 4 == 3 else ["leto", "barone"])), "difficolta": diff, "seme": 1000 + p * 7 + conf[1], "ix": p % 2 == 1, "imm": p % 3 != 0, "bl": p % 4 >= 2, "traguardo": [10, 11, 12][p % 3]})
 			var rng := RandomNumberGenerator.new()
 			rng.seed = p * 31 + conf[1]
 			var passi := 0

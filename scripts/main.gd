@@ -18,6 +18,7 @@ var box_mano: HBoxContainer
 var box_azioni: HBoxContainer
 var lab_messaggio: Label
 var carta_scelta := -1
+const PAUSA_RIVALE := 1.1        # secondi fra un turno dei Rivali e il successivo
 var codice_salva := ""          # codice per riprendere la partita da un altro dispositivo
 var chiesto_remoto := false
 var carta_innesto := -1          # seconda carta della coppia innestata (Immortalità)
@@ -30,7 +31,7 @@ var codice_stanza := ""
 var url_stanza := ""
 var qr_dati := ""
 var diario_aperto := false
-var scelte := {"leader": "paul", "diff": "mercenario", "n": 2, "leader_l": ["paul", "leto", "barone", "rabban"], "ix": false, "imm": false, "bl": false}
+var scelte := {"leader": "paul", "diff": "mercenario", "n": 2, "leader_l": ["paul", "leto", "barone", "rabban"], "ix": false, "imm": false, "bl": false, "trag": 10}
 var didascalie := {}
 var dialogo_chiave := ""
 var rng := RandomNumberGenerator.new()
@@ -195,7 +196,13 @@ func _interruttore_ix(rifai: Callable, larg := 270.0, px := 19) -> HBoxContainer
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override("separation", 10)
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
-	for e in [["ix", "Ascesa di Ix"], ["imm", "Immortalità"], ["bl", "Bloodlines"]]:
+	larg *= 0.76
+	if scelte["trag"] == 12 and not scelte["ix"]:
+		scelte["trag"] = 10
+	r.add_child(UI.bottone({10: "Fine a 10 PV", 11: "Fine a 11 PV", 12: "Epica: 12 PV"}[scelte["trag"]], func():
+		scelte["trag"] = 11 if scelte["trag"] == 10 else (12 if scelte["trag"] == 11 and scelte["ix"] else 10)
+		rifai.call(), larg, px, UI.GRIGIO if scelte["trag"] == 10 else UI.ORO))
+	for e in [["ix", "Ix"], ["imm", "Immortalità"], ["bl", "Bloodlines"]]:
 		r.add_child(UI.bottone("%s: %s" % [e[1], "SI" if scelte[e[0]] else "NO"], func():
 			scelte[e[0]] = not scelte[e[0]]
 			Dati.ix = scelte["ix"]
@@ -423,6 +430,8 @@ func _azione_remota(e: Dictionary) -> void:
 
 # ================================================================== partita
 func _avvia(cfg: Dictionary) -> void:
+	if not cfg.has("traguardo"):
+		cfg["traguardo"] = scelte["trag"] if scelte["trag"] != 12 or cfg.get("ix", false) else 10
 	m = Motore.nuova(cfg)
 	codice_salva = ""
 	for k in 6:
@@ -449,6 +458,7 @@ func _riprendi() -> void:
 	_entra_in_gioco()
 
 func _entra_in_gioco() -> void:
+	m.S["lento"] = true
 	strato_menu.visible = false
 	UI.svuota(strato_menu)
 	strato_gioco.visible = true
@@ -480,6 +490,12 @@ func _dopo_mossa() -> void:
 		_salva()
 	_pubblica()
 	_ridisegna()
+	if m.S["attesa"] != null and m.S["attesa"]["tipo"] == "rivale":
+		var quando: int = contatore
+		get_tree().create_timer(PAUSA_RIVALE).timeout.connect(func():
+			if m != null and contatore == quando and m.S["attesa"] != null and m.S["attesa"]["tipo"] == "rivale":
+				if m.fai({"t": "continua"}):
+					_dopo_mossa())
 
 func _locale(gi: int) -> bool:
 	return gi >= 0 and m.S["G"][gi]["tipo"] == "umano" and not remoti.has(gi)
@@ -726,7 +742,7 @@ func _disegna_mano() -> void:
 	if att["tipo"] == "fine":
 		msg = "La partita è finita."
 	elif not tocca_a_me:
-		msg = "In attesa di %s (dal telefono)." % m.nome(att["g"])
+		msg = ("Tocca a %s." if att["tipo"] == "rivale" else "In attesa di %s (dal telefono).") % m.nome(att["g"])
 	if vista < 0:
 		lab_messaggio.text = msg
 		return

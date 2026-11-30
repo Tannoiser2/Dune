@@ -18,6 +18,8 @@ const ABILITA := {
 	"tenace": {"nome": "Tenace", "testo": "Turno di Rivelazione: recluta 1 truppa."},
 }
 
+## Carta della Casa di Hagal usata solo con Esmar Tuek in gioco (indice 300)
+const HAGAL := [{"c": "tuek", "fx": [["spezia", 1], ["sp", "tuek_bonus"]], "spade": 2}]
 const CASELLA_TUEK := {"nome": "Sietch di Tuek", "ic": "spezia", "fx": [["oppure", [["spezia", 1]], [["pesca", 1]]], ["sp", "tuek_bonus"]], "comb": true, "creatore": 0, "pos": [0.42, 1.075]}
 
 const IMPERO := {

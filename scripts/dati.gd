@@ -253,6 +253,8 @@ static func carta(id: String) -> Dictionary:
 		return DatiImm.TLEILAXU[id]
 	if id == "sperimentazione":
 		return DatiImm.SPERIMENTAZIONE
+	if id == "controllo_spezia":
+		return DatiIx.CONTROLLO
 	if DatiBl.IMPERO.has(id):
 		return DatiBl.IMPERO[id]
 	return ALTRE.get(id, {})
@@ -266,6 +268,8 @@ static func file_carta(id: String) -> String:
 		return "res://assets/img/imm/%s.webp" % carta(id)["f"]
 	if id == "sperimentazione":
 		return "res://assets/img/imm/sperimentazione.webp"
+	if id == "controllo_spezia":
+		return "res://assets/img/ix/epico.webp"
 	if id == "forze":
 		return DatiImm.FILE_FORZE
 	if DatiBl.IMPERO.has(id):
@@ -300,11 +304,15 @@ static func file_conflitto(id: String) -> String:
 
 ## Carte Hagal: indici da 100 in su = carte di Ix
 static func hagal(i: int) -> Dictionary:
+	if i >= 300:
+		return DatiBl.HAGAL[i - 300]
 	if i >= 200:
 		return DatiImm.HAGAL[i - 200]
 	return HAGAL[i] if i < 100 else DatiIx.HAGAL[i - 100]
 
 static func file_hagal(i: int) -> String:
+	if i >= 300:
+		return "res://assets/img/bl/hag_tuek.webp"
 	if i < 100:
 		return "res://assets/img/carte/hag_%02d.webp" % HAGAL[i]["img"]
 	if i >= 200:

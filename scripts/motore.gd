@@ -122,6 +122,11 @@ func _prepara(cfg: Dictionary) -> void:
 	for l in liv:
 		_mescola(liv[l])
 	S["conflitti"] = [liv[1][0]] + liv[2].slice(0, 5) + liv[3].slice(0, 4)
+	# traguardo: 10 Punti Vittoria, 11 con la variante dei solitari, 12 nel Modo Epico di Ascesa di Ix
+	S["traguardo"] = int(cfg.get("traguardo", 10))
+	S["epico"] = S["traguardo"] == 12 and S["ix"]
+	if S["epico"]:
+		S["conflitti"] = liv[2].slice(0, 5) + liv[3].slice(0, 5)
 	for k in 5:
 		S["fila"].append(S["impero"].pop_back())
 	if S["bl"]:
@@ -143,9 +148,13 @@ func _prepara(cfg: Dictionary) -> void:
 				for k in g["mazzo"].size():
 					if g["mazzo"][k] == "dune":
 						g["mazzo"][k] = "sperimentazione"
+			if S["epico"]:
+				g["mazzo"][g["mazzo"].find("dune") if "dune" in g["mazzo"] else g["mazzo"].find("sperimentazione")] = "controllo_spezia"
 			_mescola(g["mazzo"])
-			g["guarn"] = 3
-			g["scorta"] = 9
+			g["guarn"] = 5 if S["epico"] else 3
+			g["scorta"] = 12 - g["guarn"]
+			if S["epico"]:
+				S["coda"].append({"g": gi, "fx": [["intrigo", 1]], "ctx": {}})
 			if g["leader"] == "rabban":
 				g["spezia"] += 1
 				g["solari"] += 1
@@ -447,7 +456,11 @@ func _prossimo_passo() -> void:
 						_log("%s rivela la carta messa da parte: %s torna in mano." % [g["nome"], Dati.carta(g["ilesa"])["nome"]])
 						g["ilesa"] = ""
 					S["attesa"] = {"tipo": "turno", "g": gi}
+				elif S.get("lento", false) and not S.get("via_rivale", false):
+					# il tavolo mostra i turni dei Rivali uno alla volta
+					S["attesa"] = {"tipo": "rivale", "g": gi}
 				else:
+					S["via_rivale"] = false
 					_turno_rivale(gi)
 			"dopo":
 				if g["tipo"] == "umano" and not _intrighi_giocabili(gi, "T").is_empty():
@@ -679,6 +692,8 @@ func azioni() -> Array:
 	if att == null:
 		return a
 	var gi: int = att["g"]
+	if att["tipo"] == "rivale":
+		return [{"t": "continua"}]
 	match att["tipo"]:
 		"turno":
 			var g: Dictionary = S["G"][gi]
@@ -734,6 +749,13 @@ func fai(a: Dictionary) -> bool:
 	var gi: int = att["g"]
 	var g: Dictionary = S["G"][gi]
 	var t: String = a.get("t", "")
+	if att["tipo"] == "rivale":
+		if t != "continua":
+			return false
+		S["attesa"] = null
+		S["via_rivale"] = true
+		_gira()
+		return true
 	match att["tipo"]:
 		"turno":
 			if t == "intrigo":
@@ -1025,6 +1047,9 @@ func _indice_hagal() -> int:
 func _azione_rivela(gi: int) -> void:
 	var g: Dictionary = S["G"][gi]
 	g["rivelato"] = true
+	if str(g.get("ilesa", "")) != "":
+		g["mano"].append(g["ilesa"])
+		g["ilesa"] = ""
 	if g["canesedia"] != "" and g["canesedia"] in g["giocate"]:
 		g["giocate"].erase(g["canesedia"])
 		g["mano"].append(g["canesedia"])
@@ -1827,6 +1852,8 @@ func _turno_rivale(gi: int) -> void:
 			hfx = h["alt_fx"]
 		if c == "cantiere" and g["cor_scorta"] <= 0:
 			continue
+		if c == "tuek" and (not S["tuek"] or S["bonus"].get("tuek", 0) <= 0):
+			continue
 		if c == "raccolta":
 			c = ""
 			var meglio := -1
@@ -2056,7 +2083,7 @@ func _fine_round() -> void:
 	# Ripristino
 	var finita: bool = S["conflitti"].is_empty()
 	for g in S["G"]:
-		if g["pv"] >= 10:
+		if g["pv"] >= int(S.get("traguardo", 10)):
 			finita = true
 	if finita:
 		S["coda"].append({"g": 0, "fx": [["_x", "fine_partita"]], "ctx": {}})
@@ -2975,6 +3002,9 @@ func _prepara_bl() -> void:
 			if g["leader"] == "tuek":
 				S["tuek"] = true
 				Dati.tuek = true
+				if not S["hagal"].is_empty() and not 300 in S["hagal"]:
+					S["hagal"].append(300)
+					_mescola(S["hagal"])
 	var lista: Array = (DatiBl.CASELLE_SARD_IX if S["ix"] else DatiBl.CASELLE_SARD).duplicate()
 	S["sard_caselle"] = lista.slice(0, 6 if S["G"].size() == 4 and _indice_hagal() == -1 else 5)
 	S["sard_banca"] = 1

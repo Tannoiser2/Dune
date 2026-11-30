@@ -128,6 +128,8 @@ const LEADER := {
 	"tessia": {"nome": "Tessia Vernius", "casa": "Casa Vernius", "f": 3, "ab": "Osservazione attenta", "ab_testo": "Hai un Fiutaveleni a 2 influenza su ogni fazione. Quando lo raggiungi lo prendi: il 1° scarta 1 carta per 1 spezia, il 2° dà il bonus di quella fazione, il 3° 1 influenza in più lì, il 4° bonus e influenza.",
 		"an": "Doppiezza", "an_testo": "Perdi 1 influenza: ottieni 1 influenza presso una fazione dove hai ancora un Fiutaveleni.", "anello": [["sp", "doppiezza"]], "rivale": false},
 }
+## Modo Epico: sostituisce una copia di Dune, il Pianeta Desertico nel mazzo iniziale
+const CONTROLLO := {"nome": "Controllo della Spezia", "ic": ["spezia"], "ag": [["paga", {"spezia": 1}, [["elimina"], ["truppe", 1]]]], "riv": [["pers", 1], ["spezia", 1]], "f": "epico"}
 const ORDINE_LEADER := ["rhombur", "hundro", "yuna", "armand", "ilesa", "tessia"]
 
 ## Traduzione italiana dei testi delle carte di Ix (le immagini del modulo sono in inglese)
