@@ -18,6 +18,8 @@ var box_mano: HBoxContainer
 var box_azioni: HBoxContainer
 var lab_messaggio: Label
 var carta_scelta := -1
+var codice_salva := ""          # codice per riprendere la partita da un altro dispositivo
+var chiesto_remoto := false
 var carta_innesto := -1          # seconda carta della coppia innestata (Immortalità)
 var vista := 0                 # il giocatore di cui si vede la mano
 var tv := false                # tavolo per i telefoni: le mani stanno sui telefoni
@@ -175,6 +177,11 @@ func _menu() -> void:
 	v.add_child(UI.bottone("Tavolo sulla TV con i telefoni", _menu_tv, 620, 30))
 	if rete.carica(CHIAVE) != "":
 		v.add_child(UI.bottone("Riprendi la partita salvata", _riprendi, 620, 30, UI.SABBIA))
+	elif rete.web and not chiesto_remoto:
+		chiesto_remoto = true
+		rete.chiedi_remoto()
+	if rete.web:
+		v.add_child(UI.bottone("Riprendi con il codice di un altro dispositivo", _finestra_codice, 620, 24, UI.SABBIA))
 	v.add_child(UI.bottone("Come si gioca", _aiuto, 620, 30, UI.SABBIA))
 	var nota := UI.paragrafo("Versione digitale non ufficiale del gioco base, con il materiale dell'edizione italiana.", 620, 18, UI.GRIGIO)
 	nota.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -307,7 +314,8 @@ func _lobby() -> void:
 	r.add_theme_constant_override("separation", 30)
 	v.add_child(r)
 	var q := QR.new()
-	q.dati = qr_dati
+	# il telefono propone anche i Leader delle espansioni accese
+	q.dati = rete.qr(url_stanza + ("&ix=1" if scelte.get("ix", false) else "") + ("&bl=1" if scelte.get("bl", false) else "")) if url_stanza != "" else qr_dati
 	q.custom_minimum_size = Vector2(340, 340)
 	r.add_child(q)
 	var c := VBoxContainer.new()
@@ -381,7 +389,16 @@ func _evento_rete(e: Dictionary) -> void:
 		"azione":
 			_azione_remota(e)
 		"salvataggio":
-			pass
+			if m == null and str(e.get("j", "")) != "" and rete.carica(CHIAVE) == "":
+				rete.salva(CHIAVE, str(e["j"]))
+				_menu()
+		"campionato":
+			if str(e.get("dati", "")) != "":
+				rete.salva(CHIAVE, str(e["dati"]))
+				UI.svuota(strato_dialogo)
+				_riprendi()
+			else:
+				_finestra("Codice non trovato", "Nessuna partita salvata con il codice %s." % str(e.get("codice", "")), [["Chiudi", func(): UI.svuota(strato_dialogo)]])
 
 func _azione_remota(e: Dictionary) -> void:
 	var p = JSON.parse_string(str(e.get("p", "")))
@@ -407,12 +424,16 @@ func _azione_remota(e: Dictionary) -> void:
 # ================================================================== partita
 func _avvia(cfg: Dictionary) -> void:
 	m = Motore.nuova(cfg)
+	codice_salva = ""
+	for k in 6:
+		codice_salva += "ABCDEFGHJKLMNPQRSTUVWXYZ"[rng.randi() % 24]
 	_entra_in_gioco()
 
 func _riprendi() -> void:
 	var d = JSON.parse_string(rete.carica(CHIAVE))
 	if not d is Dictionary or not d.has("S"):
 		return
+	codice_salva = str(d.get("cs", ""))
 	m = Motore.new()
 	m.S = Motore._interi(d["S"])
 	Dati.ix = m.S.get("ix", false)
@@ -443,9 +464,11 @@ func _salva() -> void:
 	var r := {}
 	for k in remoti:
 		r[str(k)] = remoti[k]
-	var j := JSON.stringify({"S": m.S, "tv": tv, "remoti": r, "codice": codice_stanza})
+	var j := JSON.stringify({"S": m.S, "tv": tv, "remoti": r, "codice": codice_stanza, "cs": codice_salva})
 	rete.salva(CHIAVE, j)
 	rete.salva_remoto(j)
+	if codice_salva != "":
+		rete.salva_campionato(codice_salva, j)
 
 func _dopo_mossa() -> void:
 	contatore += 1
@@ -687,7 +710,7 @@ func _mostra_leader() -> void:
 		_anteprima(Dati.file_leader(m.S["G"][vista]["leader"]), [])
 
 func _chiedi_menu() -> void:
-	_finestra("Tornare al menu?", "La partita resta salvata: puoi riprenderla dal menu.", [
+	_finestra("Tornare al menu?", "La partita resta salvata: puoi riprenderla dal menu." + ("\nPer riprenderla da un altro dispositivo usa il codice %s." % codice_salva if codice_salva != "" and rete.web else ""), [
 		["Torna al menu", func(): rete.chiudi(); _menu()], ["Continua a giocare", func(): UI.svuota(strato_dialogo); _disegna_dialogo()]])
 
 func _disegna_mano() -> void:
@@ -1293,7 +1316,33 @@ func _finestra_usurpa() -> void:
 	var S: Dictionary = m.S
 	var b := []
 	for i in S["fila"].size():
-		var k := i
+		var k: int = i
 		b.append([Dati.carta(S["fila"][i])["nome"], func(): _fai({"t": "usurpa", "fila": k})])
 	b.append(["Annulla", func(): UI.svuota(strato_dialogo)])
 	_finestra("Usurpare", "Scegli la carta della Fila dell'Impero: la prendi in mano senza acquisirla, la giochi insieme a Usurpare e a fine turno viene eliminata.", b)
+
+## Riprendere una partita con il codice mostrato su un altro dispositivo (salvataggio su Firebase)
+func _finestra_codice() -> void:
+	var centro := _velo()
+	var p := UI.pannello(Color(0.09, 0.07, 0.055), UI.ORO.darkened(0.2), 24)
+	centro.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 16)
+	p.add_child(v)
+	v.add_child(UI.testo("Codice della partita", 30, UI.ORO, true))
+	v.add_child(UI.paragrafo("Il codice di 6 lettere compare nella finestra Menu della partita da riprendere.", 520, 20))
+	var campo := LineEdit.new()
+	campo.max_length = 6
+	campo.custom_minimum_size = Vector2(520, 60)
+	campo.add_theme_font_size_override("font_size", 34)
+	campo.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(campo)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 16)
+	v.add_child(h)
+	h.add_child(UI.bottone("Riprendi", func():
+		var c := campo.text.strip_edges().to_upper()
+		if c.length() == 6:
+			rete.chiedi_campionato(c), 250, 24))
+	h.add_child(UI.bottone("Annulla", func(): UI.svuota(strato_dialogo), 250, 24, UI.SABBIA))
+	campo.grab_focus()

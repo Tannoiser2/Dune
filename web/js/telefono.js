@@ -6,6 +6,12 @@ const q = new URLSearchParams(location.search);
 const app = document.getElementById('app');
 const LEADER = [['paul', 'Paul Atreides', 0], ['leto', 'Duca Leto Atreides', 7], ['barone', 'Barone Vladimir Harkonnen', 1], ['rabban', 'Glossu Rabban', 2],
   ['memnon', 'Lord Memnon Thorvald', 3], ['ariana', 'Contessa Ariana Thorvald', 4], ['ilban', 'Conte Ilban Richese', 5], ['helena', 'Helena Richese', 6]];
+const img = (cartella, i) => `img/${cartella}/leader_${cartella === 'leader' ? i : String(i).padStart(2, '0')}.webp`;
+for (const l of LEADER) l[2] = img('leader', l[2]);
+if (q.get('ix')) LEADER.push(['rhombur', 'Principe Rhombur Vernius', img('ix', 2)], ['hundro', 'Visconte Hundro Moritani', img('ix', 5)], ['yuna', 'Principessa Yuna Moritani', img('ix', 0)],
+  ['armand', 'Arciduca Armand Ecaz', img('ix', 4)], ['ilesa', 'Ilesa Ecaz', img('ix', 1)], ['tessia', 'Tessia Vernius', img('ix', 3)]);
+if (q.get('bl')) LEADER.push(['duncan', 'Duncan Idaho', img('bl', 1)], ['chani_bl', 'Chani', img('bl', 2)], ['piter_bl', 'Piter De Vries', img('bl', 3)],
+  ['tuek', 'Esmar Tuek', img('bl', 5)], ['yrkoon', "Timoniere Y'rkoon", img('bl', 4)]);
 const FAZIONI = { imp: 'Imperatore', gilda: 'Gilda', bg: 'Bene Gesserit', fremen: 'Fremen' };
 const ICONE = { imp: 'Imperatore', gilda: 'Gilda Spaziale', bg: 'Bene Gesserit', fremen: 'Fremen', land: 'Landsraad', citta: 'Città', spezia: 'Spezia' };
 
@@ -104,7 +110,7 @@ function paginaAttesa() {
   box.appendChild(el('div', { classe: 'piccolo', testo: 'Se non scegli, ne riceverai uno a caso. La partita comincia dalla TV.' }));
   const g = el('div', { classe: 'leader' });
   for (const [id, n, i] of LEADER) {
-    g.appendChild(el('img', { src: `img/leader/leader_${i}.webp`, alt: n, classe: leader === id ? 'sel' : '', tocca: () => { leader = id; manda('leader', { id }); disegna(); } }));
+    g.appendChild(el('img', { src: i, alt: n, classe: leader === id ? 'sel' : '', tocca: () => { leader = id; manda('leader', { id }); disegna(); } }));
   }
   box.appendChild(g);
   app.appendChild(box);
