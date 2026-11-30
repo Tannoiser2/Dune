@@ -1026,7 +1026,7 @@ func _fine() -> void:
 	var titolo := "Vince %s" % v["nome"]
 	if m.S["modo"] == "solitario":
 		titolo = "Hai vinto!" if v["tipo"] == "umano" else "Vince il Rivale %s" % v["nome"]
-	_finestra(titolo, righe, [["Guarda il tabellone", func(): UI.svuota(strato_dialogo); _bottone_scelta()], ["Torna al menu", func(): rete.chiudi(); _menu()]])
+	_finestra(titolo, righe, [["Rivedi la partita", _replay], ["Guarda il tabellone", func(): UI.svuota(strato_dialogo); _bottone_scelta()], ["Torna al menu", func(): rete.chiudi(); _menu()]])
 
 # ================================================================== stato per i telefoni
 func _f(percorso: String) -> String:
@@ -1362,3 +1362,95 @@ func _finestra_codice() -> void:
 			rete.chiedi_campionato(c), 250, 24))
 	h.add_child(UI.bottone("Annulla", func(): UI.svuota(strato_dialogo), 250, 24, UI.SABBIA))
 	campo.grab_focus()
+
+## Riepilogo animato della partita: la corsa ai Punti Vittoria, round dopo round, senza interruzioni
+func _replay() -> void:
+	var centro := _velo()
+	var p := UI.pannello(Color(0.09, 0.07, 0.055), UI.ORO.darkened(0.2), 24)
+	centro.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	p.add_child(v)
+	v.add_child(UI.testo("La corsa ai Punti Vittoria", 30, UI.ORO, true))
+	var gr := Corsa.new()
+	gr.storia = m.S.get("storia", [])
+	gr.traguardo = int(m.S.get("traguardo", 10))
+	for g in m.S["G"]:
+		if g["tipo"] != "hagal":
+			gr.nomi.append(g["nome"])
+			gr.colori.append(Dati.COL_GIOCATORE[g["colore"]].lightened(0.25))
+		else:
+			gr.nomi.append("")
+			gr.colori.append(Color.TRANSPARENT)
+	var lato: Vector2 = get_viewport_rect().size
+	gr.custom_minimum_size = Vector2(min(1300.0, lato.x * 0.8), min(620.0, lato.y * 0.6))
+	v.add_child(gr)
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 16)
+	v.add_child(h)
+	h.add_child(UI.bottone("Da capo", func(): gr.t = 0.0, 200, 22, UI.SABBIA))
+	h.add_child(UI.bottone("Chiudi", func(): _fine(), 200, 22))
+
+class Corsa extends Control:
+	var storia: Array = []
+	var nomi: Array = []
+	var colori: Array = []
+	var traguardo := 10
+	var t := 0.0
+	var car: Font = load("res://assets/font/Montserrat-SemiBold.ttf")
+	func _process(d: float) -> void:
+		if t < float(storia.size()):
+			t = min(float(storia.size()), t + d * 0.9)
+			queue_redraw()
+	func _draw() -> void:
+		var n: int = max(1, storia.size())
+		var mx := 62.0
+		var my := 34.0
+		var w := size.x - mx - 240.0
+		var hh := size.y - my * 2.0
+		var cima := float(traguardo + 2)
+		for pv in storia:
+			for x in pv["pv"]:
+				cima = max(cima, float(x) + 1.0)
+		draw_rect(Rect2(mx, my, w, hh), Color(0.05, 0.04, 0.03))
+		for k in range(0, int(cima) + 1, 2):
+			var y := my + hh - hh * k / cima
+			draw_line(Vector2(mx, y), Vector2(mx + w, y), Color(1, 1, 1, 0.08), 1.0)
+			draw_string(car, Vector2(mx - 40, y + 6), str(k), HORIZONTAL_ALIGNMENT_RIGHT, 32, 16, Color(0.75, 0.7, 0.6))
+		var yt := my + hh - hh * traguardo / cima
+		draw_line(Vector2(mx, yt), Vector2(mx + w, yt), Color(0.9, 0.7, 0.25, 0.7), 2.0)
+		for r in n:
+			var x := mx + w * (r + 1) / n
+			draw_line(Vector2(x, my), Vector2(x, my + hh), Color(1, 1, 1, 0.05), 1.0)
+			draw_string(car, Vector2(x - 20, my + hh + 22), str(r + 1), HORIZONTAL_ALIGNMENT_CENTER, 40, 16, Color(0.75, 0.7, 0.6))
+		var intero := int(floor(t))
+		var fraz := t - intero
+		var etichette := []
+		for gi in nomi.size():
+			if nomi[gi] == "":
+				continue
+			var punti := PackedVector2Array([Vector2(mx, my + hh)])
+			var ultimo := 0.0
+			for r in min(intero, storia.size()):
+				ultimo = float(storia[r]["pv"][gi])
+				punti.append(Vector2(mx + w * (r + 1) / n, my + hh - hh * ultimo / cima))
+			if intero < storia.size():
+				var prossimo := float(storia[intero]["pv"][gi])
+				var val: float = lerp(ultimo, prossimo, fraz)
+				punti.append(Vector2(mx + w * (intero + fraz) / n, my + hh - hh * val / cima))
+				ultimo = val
+			if punti.size() >= 2:
+				draw_polyline(punti, colori[gi], 4.0, true)
+			var fine: Vector2 = punti[punti.size() - 1]
+			draw_circle(fine, 7.0, colori[gi])
+			etichette.append([fine.y, fine.x, gi, "%s  %d" % [nomi[gi], int(round(ultimo))]])
+		# le etichette non si sovrappongono quando i punteggi coincidono
+		etichette.sort_custom(func(a, b): return a[0] < b[0])
+		for k in range(1, etichette.size()):
+			if etichette[k][0] - etichette[k - 1][0] < 22.0:
+				etichette[k][0] = etichette[k - 1][0] + 22.0
+		for e in etichette:
+			draw_string(car, Vector2(e[1] + 14, e[0] + 6), e[3], HORIZONTAL_ALIGNMENT_LEFT, 230, 17, colori[e[2]])
+		if intero < storia.size():
+			draw_string(car, Vector2(mx + 12, my + 24), "Round %d: %s" % [intero + 1, str(storia[intero].get("conflitto", ""))], HORIZONTAL_ALIGNMENT_LEFT, w - 20, 20, Color(0.95, 0.85, 0.6))

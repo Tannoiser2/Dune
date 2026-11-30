@@ -116,4 +116,21 @@ func _giro() -> void:
 	main._avvia({"modo": "solitario", "giocatori": [{"nome": "Tu", "leader": "duncan"}], "rivali": ["piter_bl", "tuek"], "difficolta": "mercenario", "seme": 52, "bl": true})
 	main._dopo_mossa()
 	await scatta("l_bl_solo")
+	m = main.m
+	for k in 8000:
+		if m.S["attesa"] == null or m.S["attesa"]["tipo"] == "fine":
+			break
+		var az2 = m.azioni()
+		m.fai(az2[rng.randi() % az2.size()])
+	main._dopo_mossa()
+	await scatta("m_fine")
+	main._replay()
+	for i in 260:
+		await process_frame
+	await scatta("n_replay")
+	main._menu_solitario()
+	main.scelte["ix"] = true
+	main.scelte["trag"] = 12
+	main._menu_solitario()
+	await scatta("o_menu_epica")
 	quit()

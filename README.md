@@ -21,6 +21,15 @@ Versione digitale non ufficiale del gioco base di *Dune: Imperium*, in Godot 4.7
 
 Non parte a ogni modifica: Actions, *Pubblica*, *Run workflow*, oppure un commit con `[pubblica]` nel messaggio.
 
+## Espansioni e varianti
+
+Ascesa di Ix, Immortalità e Bloodlines (nella forma prevista per il gioco base) si accendono dal menu, o con `?ix=1&imm=1&bl=1` nell'indirizzo. Le loro carte hanno il testo italiano dentro l'immagine: gli strumenti che lo riscrivono a partire dagli originali inglesi sono in `tools/ita` (traduzioni in `man_*.txt`).
+
+Dal menu si sceglie anche il traguardo: 10 Punti Vittoria, 11 (variante dei solitari) oppure il Modo Epico di Ascesa di Ix a 12 punti.
+
+La partita si riprende dal menu sullo stesso browser, oppure da un altro dispositivo con il codice di 6 lettere mostrato nella finestra Menu (salvataggio in `dune/campagne`).
+
 ## Da fare
 
-Ci sono già Ascesa di Ix, Immortalità e Bloodlines nella forma prevista per il gioco base (si accendono dal menu, o con `?ix=1&imm=1&bl=1` nell'indirizzo). Restano: grafica italiana delle carte delle espansioni (per ora testo italiano sotto la carta) e Uprising.
+- Modulo Tecnologia di Bloodlines, con la Leader Kota Odax.
+- Uprising.

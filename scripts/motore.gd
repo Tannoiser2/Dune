@@ -2081,6 +2081,13 @@ func _fine_round() -> void:
 	if S["tuek"] and S["caselle"]["tuek"].is_empty():
 		S["bonus"]["tuek"] += 1
 	# Ripristino
+	# cronaca per il riepilogo finale: i Punti Vittoria di tutti alla fine di ogni round
+	if not S.has("storia"):
+		S["storia"] = []
+	var punti := []
+	for g in S["G"]:
+		punti.append(g["pv"])
+	S["storia"].append({"round": S["round"], "pv": punti, "conflitto": Dati.conflitto(S["conflitto"]).get("nome", "") if str(S["conflitto"]) != "" else ""})
 	var finita: bool = S["conflitti"].is_empty()
 	for g in S["G"]:
 		if g["pv"] >= int(S.get("traguardo", 10)):
@@ -2256,11 +2263,18 @@ func _usa_tech(gi: int, id: String) -> void:
 	if id == "satelliti_spia":
 		_spingi(gi, [["pv", 1]], {})
 	elif id == "spie_soniche":
-		var n: int = g["intrighi"].size()
-		for x in g["intrighi"]:
-			S["intrighi"].push_front(x)
-		g["intrighi"] = []
-		_intrigo(gi, n)
+		_spie_soniche(gi, 0)
+
+## Spie Soniche: si sceglie quali Intrighi mettere in fondo al mazzo, poi se ne pescano altrettanti
+func _spie_soniche(gi: int, messi: int) -> void:
+	var g: Dictionary = S["G"][gi]
+	var op := [{"t": "Basta così" if messi > 0 else "Nessuno"}]
+	for k in g["intrighi"].size():
+		op.append({"t": "In fondo: " + Dati.intrigo(g["intrighi"][k])["nome"], "i": k, "intrigo": g["intrighi"][k]})
+	if op.size() > 1:
+		_chiedi(gi, "spie_soniche", "Spie Soniche: quali Intrighi metti in fondo al mazzo? (finora %d)" % messi, op, {"n": messi})
+	elif messi > 0:
+		_intrigo(gi, messi)
 
 func _costo_tech(gi: int, pila: int, sconto: int, in_solari: bool) -> Dictionary:
 	var g: Dictionary = S["G"][gi]
@@ -2292,6 +2306,9 @@ func _rivale_tech(gi: int, sconto: int) -> bool:
 	var meglio := {}
 	for p in 3:
 		var k := _costo_tech(gi, p, sconto, false)
+		# i Rivali acquisiscono solo le tessere con il loro contrassegno nell'angolo
+		if not k.is_empty() and not DatiIx.TECH[k["id"]]["f"] in DatiIx.TECH_RIVALI:
+			continue
 		if not k.is_empty() and (meglio.is_empty() or DatiIx.TECH[k["id"]]["costo"] > DatiIx.TECH[meglio["id"]]["costo"]):
 			meglio = k
 	if meglio.is_empty():
@@ -2398,6 +2415,13 @@ func _risposta_ix(att: Dictionary, i: int) -> void:
 	var o: Dictionary = att["op"][i]
 	var d: Dictionary = att.get("dati", {})
 	match att["k"]:
+		"spie_soniche":
+			if o.has("i"):
+				S["intrighi"].push_front(g["intrighi"][o["i"]])
+				g["intrighi"].remove_at(o["i"])
+				_spie_soniche(gi, d["n"] + 1)
+			elif d["n"] > 0:
+				_intrigo(gi, d["n"])
 		"ilesa_metti":
 			g["mano"].erase(o["id"])
 			g["ilesa"] = o["id"]
