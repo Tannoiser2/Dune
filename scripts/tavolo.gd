@@ -26,6 +26,7 @@ var destro := false
 var ultimo_agente := ""
 var mesh_agente: Mesh
 var mesh_mentat: Mesh
+var mesh_soldato: Mesh
 var tempo := 0.0
 
 func _ready() -> void:
@@ -91,8 +92,9 @@ func _ready() -> void:
 	mondo.add_child(pezzi)
 	segni = Node3D.new()
 	mondo.add_child(segni)
-	mesh_agente = load("res://assets/modelli/agente.obj")
-	mesh_mentat = load("res://assets/modelli/mentat.obj")
+	mesh_agente = load("res://assets/modelli/meshy_agente.obj")
+	mesh_mentat = load("res://assets/modelli/meshy_mentat.obj")
+	mesh_soldato = load("res://assets/modelli/meshy_soldato.obj")
 	_camera()
 
 func _mat(c: Color, ruv := 0.75) -> StandardMaterial3D:
@@ -268,6 +270,15 @@ func _cubo(pos: Vector3, col: Color, lato := 0.26) -> void:
 	m.position = pos + Vector3(0, lato * 0.5, 0)
 	pezzi.add_child(m)
 
+## Truppa: miniatura del soldato nel colore del giocatore, ferma sul tavolo
+func _soldato(pos: Vector3, col: Color) -> void:
+	var m := MeshInstance3D.new()
+	m.mesh = mesh_soldato
+	m.material_override = _mat(col, 0.5)
+	m.scale = Vector3(0.5, 0.5, 0.5)
+	m.position = pos
+	pezzi.add_child(m)
+
 func _disco(pos: Vector3, col: Color, raggio := 0.2, alto := 0.1) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	var c := CylinderMesh.new()
@@ -312,9 +323,8 @@ func aggiorna(stato: Dictionary) -> void:
 			var m := MeshInstance3D.new()
 			m.mesh = mesh_agente
 			m.material_override = _mat(col[l[k]], 0.45)
-			m.scale = Vector3(0.95, 0.95, 0.95)
+			m.scale = Vector3(1.05, 1.05, 1.05)
 			m.position = p3(Dati.CASELLE[c]["pos"]) + Vector3((k - (l.size() - 1) * 0.5) * 0.7, 0, 0.05)
-			m.rotation.y = 0.35
 			pezzi.add_child(m)
 	# Mentat sulla sua casella finché nessuno lo prende
 	if S["mentat"] == -1:
@@ -357,12 +367,12 @@ func aggiorna(stato: Dictionary) -> void:
 			_disco(p3([Dati.POS_PV0[0], Dati.POS_PV0[1] - min(g["pv"], 12) * Dati.PASSO_PV]) + Vector3(dx * 0.9, 0, 0), col[gi], 0.15, 0.2)
 		var pg := p3(Dati.POS_GUARNIGIONI[gi])
 		for k in g["guarn"]:
-			_cubo(pg + Vector3((k % 4 - 1.5) * 0.36, 0, (int(k / 4) - 1) * 0.36), col[gi])
+			_soldato(pg + Vector3((k % 4 - 1.5) * 0.4, 0, (int(k / 4) - 1) * 0.4), col[gi])
 		if g["guarn"] > 0:
 			_scritta(pg + Vector3(0, 0.02, 1.0), str(g["guarn"]), col[gi].lightened(0.45), 0.01)
 		var pc := p3(Dati.POS_CONFLITTO) + (pg - p3(Dati.POS_CONFLITTO)) * 0.3
 		for k in g["conf"]:
-			_cubo(pc + Vector3((k % 4 - 1.5) * 0.34, 0, (int(k / 4) - 0.5) * 0.34), col[gi].lightened(0.12))
+			_soldato(pc + Vector3((k % 4 - 1.5) * 0.4, 0, (int(k / 4) - 0.5) * 0.4), col[gi].lightened(0.12))
 		if g["consiglio"]:
 			_disco(p3(Dati.POS_CONSIGLIO[gi]), col[gi], 0.2, 0.14)
 	# la Voce
