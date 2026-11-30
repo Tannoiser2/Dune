@@ -759,6 +759,8 @@ func _disegna_mano() -> void:
 							msg = "%s ha l'Innesto: tocca una seconda carta da giocare insieme." % Dati.carta(g["mano"][carta_scelta])["nome"]
 					if S["imm"] and g["atomiche"]:
 						box_azioni.add_child(UI.bottone("Atomiche\ndi Famiglia", func(): _finestra("Usare le Atomiche di Famiglia?", "Una sola volta per partita: tutte le carte della Fila dell'Impero vengono sostituite.", [["Sì, le uso", func(): _fai({"t": "atomiche"})], ["No", func(): UI.svuota(strato_dialogo)]]), 150, 17, UI.SABBIA))
+					if m.puo_usurpare(vista):
+						box_azioni.add_child(UI.bottone("Usurpare", func(): _finestra_usurpa(), 130, 17, UI.SABBIA))
 					box_azioni.add_child(UI.bottone("Rivela\nla mano", func(): _conferma_rivela(), 170, 22))
 					if g["puo_passare"]:
 						box_azioni.add_child(UI.bottone("Passa", func(): _fai({"t": "passa"}), 130, 22, UI.SABBIA))
@@ -1082,6 +1084,9 @@ func _menu_telefono(att: Dictionary) -> Dictionary:
 				o["t"] = "Usa le Atomiche di Famiglia (sostituisce la Fila dell'Impero)"
 			"sardaukar":
 				o["t"] = "Recluta un Comandante Sardaukar dalla scorta (%d solari)" % m.costo_comandante(gi)
+			"usurpa":
+				o["t"] = "Usurpare: innesta su " + Dati.carta(S["fila"][a["fila"]])["nome"]
+				o["img"] = _f(Dati.file_carta(S["fila"][a["fila"]]))
 			"litania":
 				o["t"] = "Litania contro la Paura: pesca 1 carta e passa il turno"
 				o["img"] = _f(Dati.file_carta("litania"))
@@ -1282,3 +1287,13 @@ class QR extends Control:
 			for x in n:
 				if dati[y * n + x] == "1":
 					draw_rect(Rect2(12 + x * q, 12 + y * q, q + 0.5, q + 0.5), Color.BLACK)
+
+## Usurpare: scelta della carta della Fila dell'Impero su cui innestarla
+func _finestra_usurpa() -> void:
+	var S: Dictionary = m.S
+	var b := []
+	for i in S["fila"].size():
+		var k := i
+		b.append([Dati.carta(S["fila"][i])["nome"], func(): _fai({"t": "usurpa", "fila": k})])
+	b.append(["Annulla", func(): UI.svuota(strato_dialogo)])
+	_finestra("Usurpare", "Scegli la carta della Fila dell'Impero: la prendi in mano senza acquisirla, la giochi insieme a Usurpare e a fine turno viene eliminata.", b)
