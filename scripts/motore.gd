@@ -151,6 +151,11 @@ func _prepara(cfg: Dictionary) -> void:
 				g["solari"] += 1
 			if g["leader"] == "yuna":
 				g["acqua"] = 0
+			g["ilesa"] = ""
+			g["ilesa_torna"] = ""
+			g["ilesa_turni"] = 0
+			g["fiuta"] = Dati.FAZIONI.duplicate() if g["leader"] == "tessia" else []
+			g["fiuta_n"] = 0
 			if g["leader"] == "yrkoon":
 				g["acqua"] = 0
 				g["mazzo"].erase("anello")
@@ -251,6 +256,16 @@ func _influenza(gi: int, f: String, n: int) -> void:
 	g["infl"][f] = dopo
 	if prima < 2 and dopo >= 2:
 		_pv(gi, 1)
+		if f in g.get("fiuta", []) and g["tipo"] == "umano":
+			g["fiuta"].erase(f)
+			var quale: int = g["fiuta_n"]
+			g["fiuta_n"] += 1
+			_log("%s raggiunge il Fiutaveleni presso %s (%d di 4)." % [g["nome"], Dati.NOME_FAZIONE[f], quale + 1])
+			match quale:
+				0: _spingi(gi, [["scarta_per", 1, [["spezia", 1]]]], {})
+				1: _spingi(gi, Dati.BONUS_INFLUENZA[f], {})
+				2: _spingi(gi, [["infl", f]], {})
+				_: _spingi(gi, Dati.BONUS_INFLUENZA[f] + [["infl", f]], {})
 		if g["leader"] == "yrkoon" and g["tipo"] == "umano" and g["nav_giocate"] < g["nav"].size():
 			var nid: String = g["nav"][g["nav_giocate"]]
 			_log("%s gioca una carta Navigazione: %s." % [g["nome"], DatiBl.NAVIGAZIONE[nid]["testo"]])
@@ -426,6 +441,11 @@ func _prossimo_passo() -> void:
 		match S["stadio"]:
 			"inizio":
 				if g["tipo"] == "umano":
+					if str(g.get("ilesa", "")) != "" and int(g.get("ilesa_turni", 0)) >= 1:
+						g["mano"].append(g["ilesa"])
+						g["ilesa_torna"] = g["ilesa"]
+						_log("%s rivela la carta messa da parte: %s torna in mano." % [g["nome"], Dati.carta(g["ilesa"])["nome"]])
+						g["ilesa"] = ""
 					S["attesa"] = {"tipo": "turno", "g": gi}
 				else:
 					_turno_rivale(gi)
@@ -842,6 +862,13 @@ func _azione_agente(gi: int, mano_i: int, c: String, mano_j := -1) -> void:
 		if a != gi:
 			nemico = true
 	g["ultima_casella"] = c
+	if str(g.get("ilesa_torna", "")) != "" and g["ilesa_torna"] == id:
+		g["ilesa_torna"] = ""
+		if Dati.carta(id).get("ic", []).size() == 1:
+			_spingi(gi, [["spezia", 1]], {})
+		else:
+			_spingi(gi, [["solari", 1]], {})
+		_log("Un passo avanti: %s usa la carta messa da parte." % g["nome"])
 	if g["agenti"] > 0:
 		g["agenti"] -= 1
 	else:
@@ -942,6 +969,9 @@ func puo_usurpare(gi: int) -> bool:
 func _passa_turno() -> void:
 	var n: int = S["G"].size()
 	var da: int = S["turno"]
+	S["G"][da]["ilesa_turni"] = int(S["G"][da].get("ilesa_turni", 0)) + 1
+	if int(S["G"][da]["ilesa_turni"]) >= 2:
+		S["G"][da]["ilesa_torna"] = ""
 	var usu: String = str(S["G"][da].get("usurpata", ""))
 	if usu != "":
 		S["G"][da]["usurpata"] = ""
@@ -1476,7 +1506,7 @@ func _speciale(gi: int, f: Array, ctx: Dictionary) -> void:
 			_speciale_bl(gi, f, ctx)
 		"richiama_agente", "canesedia", "slig", "piter_geniale", "svolta", "feromoni", "ghola", "impostore", "cospirazione_int", "torna_in_mano", "chirurgo", "combatti", "per_umanita", "mapes", "kit_dissezione", "maestro_tl", "ricerca_intrigo", "carisma1", "burattino", "posizionamento", "studiare_melange", "contrattacco", "sacrificio", "raccolta_cellule", "tl_sostituisci", "fine_innesti":
 			_speciale_imm(gi, f, ctx)
-		"imboscata_deserto", "imboscata_ora", "shai_hulud", "assalto", "bashar", "ingegnere", "ritirata", "intrigo_corte", "altro_turno", "coscrizione", "armamenti", "pugno_ferro", "quid_pro_quo", "spinta", "ricatto", "cassa_guerra", "cultura_macchine", "grande_cospirazione", "astuzia", "torrette", "rivale_negoziato", "dividendi", "truppe_rotta":
+		"prendi_viaggi", "doppiezza", "imboscata_deserto", "imboscata_ora", "shai_hulud", "assalto", "bashar", "ingegnere", "ritirata", "intrigo_corte", "altro_turno", "coscrizione", "armamenti", "pugno_ferro", "quid_pro_quo", "spinta", "ricatto", "cassa_guerra", "cultura_macchine", "grande_cospirazione", "astuzia", "torrette", "rivale_negoziato", "dividendi", "truppe_rotta":
 			_speciale_ix(gi, f, ctx)
 		"mercato":
 			var mie := _conta_smf(gi)
@@ -1748,7 +1778,7 @@ func _flusso(gi: int, f: Array, ctx: Dictionary) -> void:
 			S["cstadio"] = "fine"
 		"nuovo_round":
 			_nuovo_round()
-		"vinto", "dopo_rivela", "hundro":
+		"vinto", "dopo_rivela", "hundro", "ilesa_metti":
 			_flusso_ix(gi, f, ctx)
 		"sardaukar", "schiera_sard", "nav_scegli", "dopo_rivela_bl":
 			_flusso_bl(gi, f, ctx)
@@ -2080,9 +2110,16 @@ func _nuovo_round() -> void:
 		g["spinta"] = false
 		g["turno_extra"] = false
 		if g["tipo"] == "umano":
+			if str(g.get("ilesa", "")) != "":
+				g["scarti"].append(g["ilesa"])
+			g["ilesa"] = ""
+			g["ilesa_torna"] = ""
+			g["ilesa_turni"] = 0
 			_pesca(gi, 5 - g["mano"].size())
 			if "motore_holtzman" in g["tech"]:
 				_pesca(gi, 1)
+			if g["leader"] == "ilesa":
+				S["coda"].append({"g": gi, "fx": [["_x", "ilesa_metti"]], "ctx": {}})
 		if "flotta_navette" in g["tech"] and g["tipo"] != "hagal":
 			g["solari"] += 2
 	# i Maestri di Scherma dei Rivali
@@ -2334,6 +2371,20 @@ func _risposta_ix(att: Dictionary, i: int) -> void:
 	var o: Dictionary = att["op"][i]
 	var d: Dictionary = att.get("dati", {})
 	match att["k"]:
+		"ilesa_metti":
+			g["mano"].erase(o["id"])
+			g["ilesa"] = o["id"]
+			_log("%s mette da parte una carta." % g["nome"])
+		"doppiezza1":
+			if o.has("f"):
+				_influenza(gi, o["f"], -1)
+				var opd := []
+				for fz in g["fiuta"]:
+					opd.append({"t": Dati.NOME_FAZIONE[fz], "f": fz})
+				if opd.size() == 1:
+					_influenza(gi, opd[0]["f"], 1)
+				elif opd.size() > 1:
+					_chiedi(gi, "infl", "Doppiezza: scegli la fazione con il Fiutaveleni", opd, {"n": 1})
 		"mercantile":
 			if o["v"] == "avanza":
 				g["mercantile"] += 1
@@ -2431,6 +2482,15 @@ func _imboscata(gi: int, resta: int) -> void:
 func _flusso_ix(gi: int, f: Array, ctx: Dictionary) -> void:
 	var g: Dictionary = S["G"][gi]
 	match f[1]:
+		"ilesa_metti":
+			if not g["mano"].is_empty():
+				var opi := []
+				var gia := {}
+				for cid in g["mano"]:
+					if not gia.has(cid):
+						gia[cid] = true
+						opi.append({"t": Dati.carta(cid)["nome"], "id": cid, "carta": cid})
+				_chiedi(gi, "ilesa_metti", "Un passo avanti: quale carta metti da parte fino al tuo secondo turno?", opi)
 		"vinto":
 			if "trappole_vento" in g["tech"]:
 				g["acqua"] += 1
@@ -2463,6 +2523,18 @@ func _speciale_ix(gi: int, f: Array, ctx: Dictionary) -> void:
 	var g: Dictionary = S["G"][gi]
 	var umano: bool = g["tipo"] == "umano"
 	match f[1]:
+		"prendi_viaggi":
+			if S["riserva"]["viaggi_interstellari"] > 0:
+				S["riserva"]["viaggi_interstellari"] -= 1
+				_acquisisci(gi, "viaggi_interstellari", false)
+		"doppiezza":
+			var opd := []
+			for fz in Dati.FAZIONI:
+				if g["infl"][fz] >= 1:
+					opd.append({"t": "Perdi 1 influenza " + Dati.NOME_FAZIONE[fz], "f": fz})
+			if umano and not opd.is_empty() and not g.get("fiuta", []).is_empty():
+				opd.push_front({"t": "Non uso l'effetto"})
+				_chiedi(gi, "doppiezza1", "Doppiezza: perdi 1 influenza per ottenerne 1 dove hai un Fiutaveleni", opd)
 		"imboscata_deserto":
 			# si risolve dopo lo schieramento di questo turno
 			g["imboscata"] = true

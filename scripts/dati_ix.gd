@@ -123,8 +123,12 @@ const LEADER := {
 		"an": "Coscrizione", "an_testo": "Puoi acquisire una carta di costo 3 o inferiore.", "anello": [["sp", "coscrizione"]], "rivale": false},
 	"hundro": {"nome": "Visconte Hundro Moritani", "casa": "Casa Moritani", "f": 5, "ab": "Intelligence", "ab_testo": "A inizio partita guarda le prime 2 carte Intrigo: tienine una e rimetti l'altra in cima.",
 		"an": "Corrieri", "an_testo": "Paga 1 spezia: muovi il tuo Mercantile.", "anello": [["paga", {"spezia": 1}, [["mercantile"]]]], "rivale": true},
+	"ilesa": {"nome": "Ilesa Ecaz", "casa": "Casa Ecaz", "f": 1, "ab": "Un passo avanti", "ab_testo": "A inizio round metti da parte 1 carta della mano; al tuo secondo turno del round torna in mano e, se la usi per inviare un Agente, ottieni 1 spezia (se ha una sola icona Agente) oppure 1 solari.",
+		"an": "Contatti nella Gilda", "an_testo": "Paga 1 solari: acquisisci Viaggi Interstellari.", "anello": [["paga", {"solari": 1}, [["sp", "prendi_viaggi"]]]], "rivale": false},
+	"tessia": {"nome": "Tessia Vernius", "casa": "Casa Vernius", "f": 3, "ab": "Osservazione attenta", "ab_testo": "Hai un Fiutaveleni a 2 influenza su ogni fazione. Quando lo raggiungi lo prendi: il 1° scarta 1 carta per 1 spezia, il 2° dà il bonus di quella fazione, il 3° 1 influenza in più lì, il 4° bonus e influenza.",
+		"an": "Doppiezza", "an_testo": "Perdi 1 influenza: ottieni 1 influenza presso una fazione dove hai ancora un Fiutaveleni.", "anello": [["sp", "doppiezza"]], "rivale": false},
 }
-const ORDINE_LEADER := ["rhombur", "hundro", "yuna", "armand"]
+const ORDINE_LEADER := ["rhombur", "hundro", "yuna", "armand", "ilesa", "tessia"]
 
 ## Traduzione italiana dei testi delle carte di Ix (le immagini del modulo sono in inglese)
 const TESTI := {
