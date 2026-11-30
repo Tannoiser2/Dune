@@ -81,4 +81,21 @@ func _giro() -> void:
 	await scatta("c_ix_tech")
 	main._anteprima(Dati.file_carta("esmar_tuek"), [])
 	await scatta("d_ix_carta")
+	# Immortalità insieme a Ix
+	main.scelte["imm"] = true
+	main._menu_solitario()
+	await scatta("e_imm_menu")
+	main._avvia({"modo": "solitario", "giocatori": [{"nome": "Tu", "leader": "paul"}], "rivali": ["memnon", "rabban"], "difficolta": "mercenario", "seme": 23, "ix": true, "imm": true})
+	m = main.m
+	for k in 700:
+		if m.S["attesa"] == null or m.S["attesa"]["tipo"] == "fine" or m.S["round"] >= 7:
+			break
+		var az = m.azioni()
+		m.fai(az[rng.randi() % az.size()])
+	main._dopo_mossa()
+	await scatta("f_imm_partita")
+	main._finestra_tleilax()
+	await scatta("g_imm_plancia")
+	main._anteprima(Dati.file_carta("ghola"), [])
+	await scatta("h_imm_carta")
 	quit()
