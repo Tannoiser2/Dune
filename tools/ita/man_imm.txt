@@ -1,0 +1,95 @@
+# imm/hag_02
+0|STAZIONE DI RICERCA
+# imm/imp_01
+-4
+2+3+4+5|Se innestata con una carta Imperatore o Gilda Spaziale:
+# imm/imp_02
+3+4|Se hai un'altra carta Bene Gesserit in gioco:
+# imm/imp_03
+2|{200}Quando questa carta viene eliminata:
+# imm/imp_05
+2|(Questa carta non ha icone Agente.)
+# imm/imp_06
+3+4|Riprendi in mano questa carta dal gioco.
+# imm/imp_08
+T|Chiavi del Potere
+# imm/imp_09
+1|Perdi due truppe
+# imm/imp_10
+3|Se hai più truppe schierate di
+4|>ogni avversario, questa ha
+@269,374,301,392 s:11|e
+# imm/imp_16
+2|Se hai un'altra carta Bene Gesserit
+3|>in gioco, questa ha
+4|e
+# imm/imp_18
+3|>Questa ha
+-2
+@249,388,281,408 s:11|e
+# imm/imp_19
+2+3|Puoi schierare o ritirare una delle tue truppe.
+# imm/imp_20
+3+4+5|Guarda le prime due carte del mazzo Intrighi. Tienine una e rimetti l'altra in cima.
+# imm/impb_01
+2+3|Elimina l'altra carta innestata
+# imm/impb_02
+-1,2,3,4
+@112,358,309,377 s:11|Puoi acquisire una carta
+@122,379,206,396 s:11|>che costa
+@239,379,300,396 s:11|<o meno.
+@110,412,332,431 s:11|<{224}Metti quella carta in mano.
+# imm/int_00
+1|>Ottieni
+2|<durante il tuo
+3|turno di Rivelazione di questo round.
+5+6|Se hai un seggio nel Gran Consiglio:
+# imm/int_04
+@95,351,160,366 c|—OPPURE—
+T|Burattino Tleilaxu
+TIPO|TF
+1|>Ottieni
+2|<durante il tuo
+3|turno di Rivelazione di questo round.
+5+6|Se hai un seggio nel Gran Consiglio:
+# imm/int_01
+-5
+@20,243,125,264 c:13|>Se hai
+@157,243,241,264 c:13|<o più:
+2+3|Ritira due delle tue truppe
+# imm/int_07
+1+2+3|Schiera fino a due truppe dalla tua guarnigione al Conflitto.
+4+5+6|Se un avversario ha giocato una carta Intrigo Combattimento in questo Conflitto:
+# imm/intb_02
+1+2|Perdi due delle tue truppe nel Conflitto
+# imm/intb_03
+2+3+4|Quando perdi almeno tre truppe alla fine di un Conflitto:
+5+6+7|Puoi anche acquisire una carta Tleilaxu (pagandone il costo normale).
+# imm/tl_01
+2+3|Puoi richiamare l'Agente che hai inviato in questo turno.
+# imm/tl_02
+2+3+4|All'inizio del tuo turno di Rivelazione, riprendi in mano dal gioco l'altra carta innestata.
+# imm/tl_04
+0|FORZE RECUPERATE
+-1,2
+3+[72,451,302,466]|(Questa carta non viene mai rimossa dalla Fila Tleilaxu.)
+# imm/tl_05
+-2
+@88,361,312,378 s:11|<per ogni icona Agente
+3|sull'altra carta innestata.
+# imm/tl_06
+2+3|Gli Agenti nemici non bloccano il tuo Agente in questo turno.
+# imm/tl_10
+1|Perdi una truppa
+# imm/tl_13
+2+3+4+5|Puoi innestare questa carta su una carta della Fila dell'Impero senza acquisirla. Se lo fai, elimina quella carta alla fine del tuo turno.
+# imm/tl_15
+2+3+4+5|Se in questo turno hai inviato un Agente su una casella di una Fazione, elimina una delle carte innestate e ottieni 1 Influenza aggiuntiva con quella Fazione.
+# imm/tl_16
+2+3|Questa carta ha lo stesso riquadro Agente dell'altra carta innestata.
+# imm/tl_18
+3|Se ottieni spezia in questo turno:
+# imm/int_06
+-2,3
+@19,228,125,250 c:13|>Se hai
+@162,228,244,250 c:13|<o più:

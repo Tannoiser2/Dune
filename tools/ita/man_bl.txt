@@ -1,0 +1,175 @@
+# bl/imp_00
+-2
+@52,374,324,393 s:11|Costringi una truppa nemica a ritirarsi.
+# bl/imp_01
+3|All'inizio del tuo turno:
+5+6|Metti questa carta in gioco
+4+7|e passa il tuo turno.
+# bl/imp_06
+3+4|Se hai quattro o più unità in guarnigione:
+# bl/imp_09
+4+5|Se hai un'altra carta Bene Gesserit in gioco:
+# bl/imp_10
+3+4|Se hai un'altra carta Bene Gesserit in gioco, ottieni entrambi.
+# bl/imp_11
+5|Puoi eliminare una carta dalla tua mano.
+6+7|Se elimini una carta Imperatore:
+# bl/imp_13
+2+3|Se hai uno o più Comandanti Sardaukar nel Conflitto:
+# bl/imp_15
+@78,455,197,479 c:11|Legame Fremen :
+2|>Se hai ottenuto
+3|o più in questo turno:
+# bl/int_01
+1+2|Ritira una delle tue truppe
+# bl/int_03
+1+2+3|Per ogni Fazione in cui hai 2 Influenza (o più):
+# bl/int_05
+2+3|Ritira tre delle tue truppe
+# bl/int_07
+0+1+2|Reclutare un Comandante Sardaukar (anche quando lo acquisisci)
+-3
+@54,264,149,282 c:13|>ti costa
+@178,264,215,282 c:13|<in meno
+4|in questo turno.
+# bl/int_08
+1+2+3+4|Se hai uno o più Comandanti Sardaukar nel Conflitto:
+# bl/leader_01
+@31,82,244,96 c|CASA ATREIDES
+-2,3
+4|MAESTRO DI SPADA DEI GINAZ
+5|NELLA MISCHIA
+7|La casella Maestro di Scherma
+-10
+@77,513,173,533 c:14|>ti costa
+@209,513,252,533 c:14|<in meno.
+6+8+9+11+12|Puoi prendere l'Agente che hai inviato in questo turno e schierarlo nel Conflitto come unità di forza 2 che non può essere ritirata. Se hai il tuo Maestro di Scherma, ha invece forza 3.
+# bl/leader_02
+1|STRATEGA
+2|MANOVRA FEDAYKIN
+3+5+6+7|Ogni volta che ritiri o perdi un qualsiasi numero di truppe dal Conflitto, avanza il tuo segnalino Tattiche di altrettanti spazi, ottenendo le ricompense man mano che le raggiungi.
+9|Riporta il segnalino all'inizio dopo aver raggiunto la fine del tracciato.
+4|Ritira un qualsiasi numero di tue truppe.
+# bl/leader_03
+2+3|CASA HARKONNEN
+5|GENIO CONTORTO
+7|CONSIGLIERE HARKONNEN
+8+9|Inizio partita: mescola il mazzo degli Intrighi Contorti e mettilo coperto vicino a te.
+10|Inizio del round: pesca un Intrigo Contorto.
+12|{300}(Contano come carte Intrigo e possono essere rubati.)
+11+13|Non puoi schierare questa truppa nel Conflitto in questo turno.
+# bl/leader_04
+TB|30,58,425,85
+2|STRANA FORMA
+3|Inizi la partita senza
+-5
+@95,394,335,412 c:13|e senza l'Anello con Sigillo
+6|nel tuo mazzo.
+9|AFFAMATO DI SPEZIA
+12|Ogni volta che ottieni
+14|o più in un solo turno:
+4|TRACCIARE LA ROTTA
+7+8+10+11|Inizio partita: mescola le carte Navigazione e pescane cinque. Scegline quattro da mettere coperte qui sopra, in ordine. Rimetti le altre nella scatola.
+13+15+16|Ogni volta che raggiungi 2 Influenza con una Fazione, gioca la prossima carta Navigazione qui sopra (partendo da sinistra).
+# bl/leader_05
+2|SIETCH DI TUEK
+3|CONTRABBANDARE SPEZIA
+-4,6,7,8,9,11,12
+@77,478,199,493;77,495,199,510;77,512,199,527 c:10|Ogni volta che invii* un Agente al Sietch di Tuek:
+@258,478,372,493;258,495,372,510;258,512,372,527 c:10|Ogni volta che un avversario invia lì un Agente:
+@95,536,323,550 c:8|(*o un compagno di squadra, in una partita a sei)
+5|Metti 1 spezia bonus sul Sietch di Tuek.
+10+13|Prendi 1 spezia bonus da una casella Creatore.
+# bl/nav_01
+0+1|Se hai un'Alleanza:
+# bl/nav_06
+0|Se elimini una carta che
+1|>costa
+2|<o più:
+!133,207,160,224 c
+# bl/nav_07
+0+1+2|Ottieni 1 Influenza con una Fazione diversa in cui hai 2+ Influenza.
+# bl/nav_08
+0+1|Se questa è nello spazio Navigazione 1:
+2|Acquisisci
+3|La Spezia Deve Scorrere.
+# bl/nav_09
+0+1|Se questa è nello spazio Navigazione 4:
+2+3|Per il resto della partita, in ogni tuo turno
+4|>di Rivelazione,
+# bl/piter_00
+0+1+2|La carta che giochi in questo turno ha le seguenti icone:
+# bl/piter_01
+1+2|Perdi una delle tue truppe nel Conflitto
+# bl/piter_02
+0+1|Perdi due delle tue truppe
+# bl/piter_03
+1+2|Perdi una delle tue truppe
+# bl/piter_04
+1+2|All'inizio del tuo turno:
+3|Passa il tuo turno.
+# bl/piter_05
+1+2+3|Per ogni tipo di unità che hai nel Conflitto:
+# bl/piter_06
+1+2|Perdi tre delle tue truppe
+3+4+5+6|Ottieni una Influenza con una Fazione in cui un avversario ha più Influenza di te.
+# bl/piter_07
+1|Se hai un'Alleanza:
+# bl/piter_08
+0+1+2|Dai a un avversario una carta Intrigo dalla tua mano
+3+4+5|Se gli hai dato una carta Intrigo non Contorto:
+# bl/piter_09
+0+1+2|Se hai eliminato una carta Intrigo non Contorto:
+# bl/piter_11
+1+2|Elimina una carta dalla tua mano.
+3+4+5|Schiera fino a due truppe dalla tua guarnigione al Conflitto.
+# bl/tuek
+0|SIETCH DI TUEK
+@352,86,387,108 c|O
+# bl/ab_disperato
+2|Elimina questa
+# bl/ab_scaltro
+1|Se hai un Agente
+@66,125,172,146 s:13|>su una casella
+3|
+# bl/imp_02
+-3
+@58,472,217,495 c:12|>Ritira due truppe
+# bl/imp_03
+-3
+@72,457,160,480 c:12|Comando
+@219,458,300,480 c:12|<ed elimina
+4|<questa carta.
+# bl/imp_05
+-5,6,7,8
+@108,462,172,480;108,482,172,500 c:11|Elimina questa carta
+@205,462,347,480;205,482,347,500 c:11|Acquisisci una carta dalla Fila dell'Impero.
+# bl/imp_07
+-2,3,4,5,6,7,8,9,10
+@18,356,356,371;42,375,333,389 c:9|Quando questa carta viene eliminata, acquisisci e recluta il Comandante Sardaukar nella banca.
+# bl/imp_08
+-2
+@70,364,180,382 s:11|>Se hai ottenuto
+3|o più in questo turno:
+# bl/imp_14
+2+3+4|La prossima carta Bene Gesserit che giochi in questo round ha tutte le icone Agente e, in aggiunta al suo riquadro Agente:
+# bl/int_14
+2|La carta che giochi in questo
+4|>turno ha l'icona
+-3
+!186,262,234,280 c
+# bl/int_15
+2+3|Elimina dalla tua pila degli scarti una carta che costa
+-4
+@111,232,187,249 c:13|<o più
+# bl/int_16
+-1,2
+@56,229,161,247 c:13|>Se hai
+@93,250,175,267 c:13|o più:
+# bl/nav_03
+0+1+2+3|Se hai giocato questa carta per aver raggiunto 2 Influenza con la Gilda Spaziale:
+# bl/piter_10
+1+2+3|Guarda la prima carta del tuo mazzo. Puoi rimetterla, scartarla o
+-4
+@39,154,98,173 c:13|>spendere
+@130,154,227,173 c:13|<per pescarla.
