@@ -21,6 +21,7 @@ static func da_json(testo: String) -> Motore:
 	var d = JSON.parse_string(testo)
 	if d is Dictionary:
 		m.S = _interi(d)
+		Dati.ix = m.S.get("ix", false)
 	return m
 
 func in_json() -> String:
@@ -55,10 +56,13 @@ func _nuovo_giocatore(nome: String, tipo: String, leader: String, colore: String
 		"agenti": 2, "maestro": false, "consiglio": false, "guarn": 0, "scorta": 12, "conf": 0,
 		"spade": 0, "pers": 0, "pers_bonus": 0, "rivelato": false, "recl": 0, "schierate": 0,
 		"sconto_smf": 0, "in_cima": false, "emissario": false, "infiltra": false, "puo_passare": false,
-		"mentat_prossimo": false, "helena": "", "barone": [], "barone_fatto": false, "spareggio": 0}
+		"mentat_prossimo": false, "helena": "", "barone": [], "barone_fatto": false, "spareggio": 0,
+		"cor_scorta": 2, "cor_guarn": 0, "cor_conf": 0, "mercantile": 0, "negoziatori": 0, "tech": [], "tech_girate": [],
+		"carte_spade": 0, "turno_extra": false, "spinta": false, "ultima_casella": ""}
 
 func _prepara(cfg: Dictionary) -> void:
 	var modo: String = cfg.get("modo", "solitario")
+	Dati.ix = cfg.get("ix", false)
 	S = {"modo": modo, "seme": int(cfg.get("seme", 12345)) & 0x7fffffff, "round": 0, "fase": "agenti", "stadio": "inizio",
 		"G": [], "caselle": {}, "bonus": {"bacino": 0, "hagga": 0, "distesa": 0},
 		"controllo": {"arrakeen": -1, "carthag": -1, "bacino": -1}, "alleanze": {"imp": -1, "gilda": -1, "bg": -1, "fremen": -1},
@@ -66,8 +70,9 @@ func _prepara(cfg: Dictionary) -> void:
 		"conflitti": [], "conflitto": "", "hagal": [], "scarti_hagal": [], "ultima_hagal": -1, "mentat": -1, "mentat5": false,
 		"primo": 0, "turno": 0, "coda": [], "attesa": null, "log": [], "voce": {}, "difficolta": cfg.get("difficolta", "mercenario"),
 		"maestri_al_round": 0, "esperto": false, "senza_maestro": false, "dopo_hagal": -1, "ultimo_agente": false,
-		"cgiro": [], "ci": 0, "cpass": 0, "cstadio": "", "esito": [], "fine": false}
-	for c in Dati.CASELLE:
+		"cgiro": [], "ci": 0, "cpass": 0, "cstadio": "", "esito": [], "fine": false,
+		"ix": Dati.ix, "tech_pile": [[], [], []], "cor_luogo": {"arrakeen": -1, "carthag": -1, "bacino": -1}, "cor_round": {"arrakeen": 0, "carthag": 0, "bacino": 0}}
+	for c in Dati.tutte_caselle():
 		S["caselle"][c] = []
 	var lista_umani: Array = cfg.get("giocatori", [{"nome": "Giocatore", "leader": "paul"}])
 	var i := 0
@@ -78,7 +83,7 @@ func _prepara(cfg: Dictionary) -> void:
 	if modo == "solitario":
 		var riv: Array = cfg.get("rivali", ["memnon", "rabban"])
 		for r in riv:
-			var g := _nuovo_giocatore(Dati.LEADER[r]["nome"], "rivale", r, Dati.COLORI[i])
+			var g := _nuovo_giocatore(Dati.leader(r)["nome"], "rivale", r, Dati.COLORI[i])
 			g["guarn"] = diff["truppe_rivali"]
 			g["scorta"] = 12 - g["guarn"]
 			S["G"].append(g)
@@ -100,14 +105,17 @@ func _prepara(cfg: Dictionary) -> void:
 	S["intrighi"] = Dati.mazzo_intrighi()
 	_mescola(S["intrighi"])
 	# mazzo dei Conflitti: 1 carta I sopra, poi 5 carte II, in fondo 4 carte III
-	var liv := {1: [], 2: [], 3: []}
-	for id in Dati.CONFLITTI:
-		liv[Dati.CONFLITTI[id]["liv"]].append(id)
+	var liv := Dati.conflitti_per_livello()
 	for l in liv:
 		_mescola(liv[l])
 	S["conflitti"] = [liv[1][0]] + liv[2].slice(0, 5) + liv[3].slice(0, 4)
 	for k in 5:
 		S["fila"].append(S["impero"].pop_back())
+	if S["ix"]:
+		var tessere: Array = DatiIx.TECH.keys()
+		_mescola(tessere)
+		for k in 18:
+			S["tech_pile"][k % 3].append(tessere[k])
 	for gi in S["G"].size():
 		var g: Dictionary = S["G"][gi]
 		if g["tipo"] == "umano":
@@ -118,6 +126,8 @@ func _prepara(cfg: Dictionary) -> void:
 			if g["leader"] == "rabban":
 				g["spezia"] += 1
 				g["solari"] += 1
+			if g["leader"] == "yuna":
+				g["acqua"] = 0
 			if modo == "solitario" and diff["extra_giocatore"]:
 				g["spezia"] += 1
 				g["solari"] += 1
@@ -130,6 +140,8 @@ func _prepara(cfg: Dictionary) -> void:
 	for gi in S["G"].size():
 		if S["G"][gi]["tipo"] == "umano" and S["G"][gi]["leader"] == "barone":
 			S["coda"].append({"g": gi, "fx": [["_x", "barone", 1], ["_x", "barone", 2]], "ctx": {}})
+		if S["G"][gi]["tipo"] == "umano" and S["G"][gi]["leader"] == "hundro":
+			S["coda"].append({"g": gi, "fx": [["_x", "hundro"]], "ctx": {}})
 	S["coda"].append({"g": 0, "fx": [["_x", "nuovo_round"]], "ctx": {}})
 	_gira()
 
@@ -265,6 +277,10 @@ func _cond(gi: int, c: String, ctx: Dictionary) -> bool:
 			return ha_alleanza(gi, p[1] if p.size() > 1 else "")
 		"consiglio":
 			return S["G"][gi]["consiglio"]
+		"nemico":
+			return ctx.get("nemico", false)
+		"agente_imp":
+			return gi in S["caselle"]["cospirazione"] or gi in S["caselle"]["ricchezza"]
 	return false
 
 func _avversari(gi: int) -> Array:
@@ -304,14 +320,23 @@ static func testo_uno(f: Array) -> String:
 		"infl":
 			if f[1] == "scelta": return "1 influenza a scelta"
 			if f[1] == "scelta3": return "1 influenza (Gilda, Bene Gesserit o Fremen)"
+			if f[1] == "scelta_no_bg": return "1 influenza (Imperatore, Gilda o Fremen)"
 			return "1 influenza " + Dati.NOME_FAZIONE[f[1]]
 		"infl2": return "2 influenza presso una fazione"
 		"elimina": return "elimina 1 carta"
 		"ritira": return "ritira truppe"
-		"controllo": return "controllo di " + Dati.CASELLE[f[1]]["nome"]
+		"controllo": return "controllo di " + Dati.casella(f[1])["nome"]
 		"paga", "paga_obbl": return "paga %s: %s" % [testo_costo(f[1]), testo_fx(f[2])]
+		"mercantile": return "muovi il Mercantile"
+		"tech": return "acquisisci Tecnologia"
+		"negoziatore": return "invia un Negoziatore"
+		"corazzata": return "1 corazzata"
+		"nulla": return "niente"
+		"elimina_per": return "elimina 1 carta: " + testo_fx(f[1])
 		"sp":
 			if f[1] == "mentat_premio": return "il Mentat"
+			if f[1] == "dividendi": return "5 solari (1 a ogni avversario)"
+			if f[1] == "infiltrare": return "gli Agenti nemici non ti bloccano"
 			return ""
 	return ""
 
@@ -383,18 +408,20 @@ func icone_carta(gi: int, id: String) -> Array:
 				ic.append(f)
 	return ic
 
-func costo_casella(gi: int, c: String) -> Dictionary:
-	var k: Dictionary = Dati.CASELLE[c].get("costo", {}).duplicate()
+func costo_casella(gi: int, c: String, id := "") -> Dictionary:
+	var k: Dictionary = Dati.casella(c).get("costo", {}).duplicate()
+	if c == "transatlantico" and id != "":
+		k["spezia"] = max(0, k["spezia"] - Dati.carta(id).get("sconto_transatlantico", 0))
 	if c == "mentat" and S["mentat5"]:
 		k["solari"] = 5
-	if Dati.CASELLE[c]["ic"] == "land" and S["G"][gi]["leader"] == "leto" and k.has("solari"):
+	if Dati.casella(c)["ic"] == "land" and S["G"][gi]["leader"] == "leto" and k.has("solari"):
 		k["solari"] = max(0, k["solari"] - 1)
 	return k
 
 ## Motivo per cui non si può andare sulla casella ("" = si può)
 func blocco_casella(gi: int, c: String, id: String) -> String:
 	var g: Dictionary = S["G"][gi]
-	var d: Dictionary = Dati.CASELLE[c]
+	var d: Dictionary = Dati.casella(c)
 	var carta: Dictionary = Dati.carta(id)
 	if not d["ic"] in icone_carta(gi, id):
 		return "icona mancante"
@@ -403,7 +430,7 @@ func blocco_casella(gi: int, c: String, id: String) -> String:
 		if a == gi:
 			return "c'è già un tuo Agente"
 		occupata = true
-	if occupata and not carta.get("ovunque", false) and not g["infiltra"]:
+	if occupata and not carta.get("ovunque", false) and not g["infiltra"] and not d["ic"] in carta.get("inf", []):
 		if not (g["leader"] == "helena" and d["ic"] in ["land", "citta"]):
 			return "occupata"
 	if S["voce"].get("c", "") == c and S["voce"].get("g", -1) != gi:
@@ -416,7 +443,7 @@ func blocco_casella(gi: int, c: String, id: String) -> String:
 		return "non disponibile"
 	if c == "melange" and g["spezia"] < 2:
 		return "servono almeno 2 spezia"
-	if not _puo_pagare(gi, costo_casella(gi, c)):
+	if not _puo_pagare(gi, costo_casella(gi, c, id)):
 		return "non puoi pagare"
 	return ""
 
@@ -429,7 +456,7 @@ func caselle_per_carta(gi: int, mano_i: int) -> Array:
 	var agente_libero: bool = g["agenti"] > 0
 	if not agente_libero and not (Dati.carta(id).get("ovunque", false) and _agenti_sul_tabellone(gi) > 0):
 		return l
-	for c in Dati.ORDINE_CASELLE:
+	for c in Dati.ordine_caselle():
 		if blocco_casella(gi, c, id) == "":
 			l.append(c)
 	return l
@@ -447,7 +474,7 @@ func _intrighi_giocabili(gi: int, tipo: String) -> Array:
 	if g["tipo"] != "umano":
 		return l
 	for i in g["intrighi"].size():
-		var d: Dictionary = Dati.INTRIGHI[g["intrighi"][i]]
+		var d: Dictionary = Dati.intrigo(g["intrighi"][i])
 		if not tipo in d["tipo"]:
 			continue
 		if d.has("costo") and not _puo_pagare(gi, d["costo"]):
@@ -463,7 +490,20 @@ func _intrighi_giocabili(gi: int, tipo: String) -> Array:
 				if not ha_alleanza(gi): continue
 			"conf3":
 				if g["conf"] < 3: continue
-		if tipo == "C" and g["conf"] == 0:
+			"mano2":
+				if g["mano"].size() < 2: continue
+			"influenza":
+				if g["infl"].values().max() < 1: continue
+			"schierate4":
+				if g["schierate"] < 4: continue
+		if tipo == "C" and g["conf"] + g["cor_conf"] == 0:
+			continue
+		if tipo == "C" and d.has("costo_c") and not _puo_pagare(gi, d["costo_c"]):
+			continue
+		if id_speciale(g["intrighi"][i]) == "armamenti":
+			if tipo == "C" and g["tech"].size() < 3: continue
+			if tipo == "T" and (g["solari"] < 3 or g["cor_scorta"] < 1): continue
+		if id_speciale(g["intrighi"][i]) == "astuzia" and tipo == "T" and g["infl"].values().max() < 1:
 			continue
 		l.append(i)
 	return l
@@ -502,6 +542,8 @@ func azioni() -> Array:
 			var g: Dictionary = S["G"][gi]
 			for i in _intrighi_giocabili(gi, "T"):
 				a.append({"t": "intrigo", "i": i})
+			for id in tech_usabili(gi):
+				a.append({"t": "tech", "id": id})
 			if S["stadio"] == "inizio":
 				for m in g["mano"].size():
 					for c in caselle_per_carta(gi, m):
@@ -541,6 +583,11 @@ func fai(a: Dictionary) -> bool:
 					return false
 				S["attesa"] = null
 				_gioca_intrigo(gi, int(a["i"]))
+			elif t == "tech":
+				if not a.get("id", "") in tech_usabili(gi):
+					return false
+				S["attesa"] = null
+				_usa_tech(gi, a["id"])
 			elif t == "agente" and S["stadio"] == "inizio":
 				if not a["casella"] in caselle_per_carta(gi, int(a["carta"])):
 					return false
@@ -609,12 +656,17 @@ func _azione_agente(gi: int, mano_i: int, c: String) -> void:
 	var id: String = g["mano"][mano_i]
 	g["mano"].remove_at(mano_i)
 	g["giocate"].append(id)
-	var d: Dictionary = Dati.CASELLE[c]
+	var d: Dictionary = Dati.casella(c)
+	var nemico := false
+	for a in S["caselle"][c]:
+		if a != gi:
+			nemico = true
+	g["ultima_casella"] = c
 	if g["agenti"] > 0:
 		g["agenti"] -= 1
 	else:
 		# Kwisatz Haderach: sposta un Agente già sul tabellone
-		for k in Dati.ORDINE_CASELLE:
+		for k in Dati.ordine_caselle():
 			if gi in S["caselle"][k]:
 				S["caselle"][k].erase(gi)
 				break
@@ -625,7 +677,7 @@ func _azione_agente(gi: int, mano_i: int, c: String) -> void:
 	g["schierate"] = 0
 	S["ultimo_agente"] = true
 	_log("%s gioca %s e invia un Agente a %s." % [g["nome"], Dati.carta(id)["nome"], d["nome"]])
-	var costo := costo_casella(gi, c)
+	var costo := costo_casella(gi, c, id)
 	_paga(gi, costo)
 	var fx := []
 	if costo.get("solari", 0) > 0 and g["leader"] == "ilban":
@@ -637,20 +689,34 @@ func _azione_agente(gi: int, mano_i: int, c: String) -> void:
 	fx += Dati.carta(id).get("ag", [])
 	if d.get("comb", false):
 		fx.append(["_x", "schiera"])
+		fx.append(["schiera_cor"])
 	fx.append(["_x", "fine_azione"])
-	_spingi(gi, fx, {"carta": id, "casella": c, "turno": true})
+	_spingi(gi, fx, {"carta": id, "casella": c, "turno": true, "nemico": nemico})
+
+## Chi controlla la casella: la corazzata che la occupa, altrimenti il segnalino Controllo
+func controllore(c: String) -> int:
+	if not S["controllo"].has(c):
+		return -1
+	if S["cor_luogo"][c] != -1:
+		return S["cor_luogo"][c]
+	return S["controllo"][c]
 
 func _bonus_controllo(c: String) -> void:
-	if S["controllo"].has(c) and S["controllo"][c] != -1:
-		var p: int = S["controllo"][c]
-		var b: Array = Dati.CASELLE[c]["ctrl"]
+	if controllore(c) != -1:
+		var p: int = controllore(c)
+		var b: Array = Dati.casella(c)["ctrl"]
 		S["G"][p][b[0]] += b[1]
-		_log("%s controlla %s: %d %s." % [S["G"][p]["nome"], Dati.CASELLE[c]["nome"], b[1], b[0]])
+		_log("%s controlla %s: %d %s." % [S["G"][p]["nome"], Dati.casella(c)["nome"], b[1], b[0]])
 
 func _passa_turno() -> void:
 	var n: int = S["G"].size()
 	var da: int = S["turno"]
 	S["G"][da]["puo_passare"] = false
+	if S["G"][da]["turno_extra"]:
+		S["G"][da]["turno_extra"] = false
+		if not S["G"][da]["rivelato"]:
+			S["stadio"] = "inizio"
+			return
 	# partita a due: la Casa di Hagal agisce dopo ogni turno dell'Agente del Primo Giocatore
 	var ih := _indice_hagal()
 	if ih != -1:
@@ -691,6 +757,11 @@ func _azione_rivela(gi: int) -> void:
 	g["rivelate"] = g["mano"]
 	g["mano"] = []
 	g["pers"] = g["pers_bonus"] + (2 if g["consiglio"] else 0)
+	if S["ix"] and gi in S["caselle"]["negoziato"]:
+		g["pers"] += 1
+	if "pellicola_minimic" in g["tech"]:
+		g["pers"] += 1
+	g["carte_spade"] = 0
 	g["recl"] = 0
 	g["schierate"] = 0
 	S["stadio"] = "compra"
@@ -700,6 +771,7 @@ func _azione_rivela(gi: int) -> void:
 		var r: Array = Dati.carta(id).get("riv", [])
 		if not r.is_empty():
 			fr.append({"g": gi, "fx": r.duplicate(true), "ctx": {"carta": id, "riv": true}})
+	fr.append({"g": gi, "fx": [["_x", "dopo_rivela"]], "ctx": {}})
 	fr.reverse()
 	for f in fr:
 		S["coda"].push_front(f)
@@ -717,7 +789,7 @@ func _compra(gi: int, x: Dictionary) -> void:
 			S["riserva"][id] -= 1
 		"helena":
 			g["helena"] = ""
-	_acquisisci(gi, id, g["in_cima"])
+	_acquisisci(gi, id, g["in_cima"] or "spazioporto" in g["tech"])
 
 func _acquisisci(gi: int, id: String, in_cima: bool) -> void:
 	var g: Dictionary = S["G"][gi]
@@ -744,7 +816,7 @@ func _fine_rivelazione(gi: int) -> void:
 func _gioca_intrigo(gi: int, i: int) -> void:
 	var g: Dictionary = S["G"][gi]
 	var id: String = g["intrighi"][i]
-	var d: Dictionary = Dati.INTRIGHI[id]
+	var d: Dictionary = Dati.intrigo(id)
 	g["intrighi"].remove_at(i)
 	S["scarti_intrighi"].append(id)
 	_log("%s gioca l'Intrigo %s." % [g["nome"], d["nome"]])
@@ -759,7 +831,10 @@ func _esegui(gi: int, f: Array, ctx: Dictionary) -> void:
 	match f[0]:
 		"solari", "spezia", "acqua":
 			if g["tipo"] != "hagal":
-				g[f[0]] += f[1]
+				var q: int = f[1]
+				if f[0] == "solari" and g["leader"] == "yuna" and g["tipo"] == "umano" and S["fase"] == "agenti" and S["turno"] == gi:
+					q += 1
+				g[f[0]] += q
 				_log("%s ottiene %d %s." % [g["nome"], f[1], f[0]])
 		"pesca":
 			_pesca(gi, f[1])
@@ -771,6 +846,9 @@ func _esegui(gi: int, f: Array, ctx: Dictionary) -> void:
 			g["pers"] += f[1]
 		"spade":
 			g["spade"] += f[1]
+			if ctx.get("riv", false) and not ctx.get("contata", false):
+				ctx["contata"] = true
+				g["carte_spade"] += 1
 		"pv":
 			_pv(gi, f[1])
 			_log("%s ottiene %d Punti Vittoria (totale %d)." % [g["nome"], f[1], g["pv"]])
@@ -849,7 +927,7 @@ func _esegui(gi: int, f: Array, ctx: Dictionary) -> void:
 				S["controllo"][f[1]] = -1
 			else:
 				S["controllo"][f[1]] = gi
-				_log("%s prende il controllo di %s." % [g["nome"], Dati.CASELLE[f[1]]["nome"]])
+				_log("%s prende il controllo di %s." % [g["nome"], Dati.casella(f[1])["nome"]])
 		"avv_scarta":
 			for j in _avversari(gi):
 				if S["G"][j]["tipo"] == "umano" and not S["G"][j]["mano"].is_empty():
@@ -866,6 +944,12 @@ func _esegui(gi: int, f: Array, ctx: Dictionary) -> void:
 		"anello":
 			# Rivale: abilità dell'Anello del suo Leader
 			_anello_rivale(gi)
+		"nulla":
+			pass
+		"_scarico":
+			_scartata(gi, f[1])
+		"mercantile", "tech", "negoziatore", "corazzata", "scarta_per", "schiera_cor", "elimina_in_gioco", "elimina_per":
+			_esegui_ix(gi, f, ctx)
 		"sp":
 			_speciale(gi, f, ctx)
 		"_x":
@@ -883,6 +967,14 @@ func _numeri(da: int, a: int) -> Array:
 func _eliminata(gi: int, id: String) -> void:
 	_log("%s elimina %s." % [S["G"][gi]["nome"], Dati.carta(id)["nome"]])
 	_spingi(gi, Dati.carta(id).get("elim", []), {})
+	if Dati.carta(id).get("scarico", false):
+		_spingi(gi, Dati.carta(id)["riv"], {"carta": id, "scarico": true})
+
+## Carta scartata per un effetto: i riquadri con lo Scarico si attivano
+func _scartata(gi: int, id: String) -> void:
+	if Dati.carta(id).get("scarico", false):
+		_log("%s scarta %s: si attiva lo Scarico." % [S["G"][gi]["nome"], Dati.carta(id)["nome"]])
+		_spingi(gi, Dati.carta(id)["riv"], {"carta": id, "scarico": true})
 
 func _fx_influenza(gi: int, chi: String, n: int) -> void:
 	var g: Dictionary = S["G"][gi]
@@ -890,6 +982,8 @@ func _fx_influenza(gi: int, chi: String, n: int) -> void:
 		_influenza(gi, chi, n)
 		return
 	var lista: Array = Dati.FAZIONI if chi == "scelta" else ["gilda", "bg", "fremen"]
+	if chi == "scelta_no_bg":
+		lista = ["imp", "gilda", "fremen"]
 	if g["tipo"] != "umano":
 		# il Rivale sceglie la fazione dove ha meno influenza; in parità decide il giocatore
 		var minimo := 99
@@ -979,8 +1073,8 @@ func _speciale(gi: int, f: Array, ctx: Dictionary) -> void:
 			g["spezia"] += n
 			_log("%s raccoglie %d spezia." % [g["nome"], n])
 		"anello":
-			_log("%s usa l'Anello con Sigillo: %s." % [g["nome"], Dati.LEADER[g["leader"]]["an"]])
-			_spingi(gi, Dati.LEADER[g["leader"]]["anello"], ctx)
+			_log("%s usa l'Anello con Sigillo: %s." % [g["nome"], Dati.leader(g["leader"])["an"]])
+			_spingi(gi, Dati.leader(g["leader"])["anello"], ctx)
 		"brutalita":
 			_spingi(gi, [["truppe", 2 if ha_alleanza(gi) else 1]], ctx)
 		"manipola":
@@ -1013,7 +1107,7 @@ func _speciale(gi: int, f: Array, ctx: Dictionary) -> void:
 			else:
 				_chiedi(gi, "memoria", "Altra Memoria", op)
 		"gioco_potere":
-			var ic: String = Dati.CASELLE[ctx["casella"]]["ic"]
+			var ic: String = Dati.casella(ctx["casella"])["ic"]
 			if ic in Dati.FAZIONI:
 				_influenza(gi, ic, 1)
 		"fedelta":
@@ -1026,8 +1120,8 @@ func _speciale(gi: int, f: Array, ctx: Dictionary) -> void:
 					_chiedi(gi, "fedelta", "Fedeltà Mutevole: paga 2 spezia e perdi 1 influenza per ottenerne 2", op)
 		"voce":
 			var op := []
-			for c in Dati.ORDINE_CASELLE:
-				op.append({"t": Dati.CASELLE[c]["nome"], "c": c})
+			for c in Dati.ordine_caselle():
+				op.append({"t": Dati.casella(c)["nome"], "c": c})
 			_chiedi(gi, "voce", "La Voce: scegli la casella vietata agli avversari", op)
 		"spia":
 			_chiedi(gi, "spia", "Eliminare Spia Imperiale per pescare 1 Intrigo?", [{"t": "Sì"}, {"t": "No"}], {"ctx": ctx})
@@ -1035,9 +1129,9 @@ func _speciale(gi: int, f: Array, ctx: Dictionary) -> void:
 			g["sconto_smf"] = 3
 		"richiama":
 			var op := []
-			for c in Dati.ORDINE_CASELLE:
+			for c in Dati.ordine_caselle():
 				if gi in S["caselle"][c]:
-					op.append({"t": Dati.CASELLE[c]["nome"], "c": c})
+					op.append({"t": Dati.casella(c)["nome"], "c": c})
 			if not op.is_empty():
 				_chiedi(gi, "richiama", "Missione Urgente: richiama 1 Agente", op)
 		"emissario":
@@ -1105,6 +1199,8 @@ func _speciale(gi: int, f: Array, ctx: Dictionary) -> void:
 				_spingi(gi, [["pv", 2]], ctx)
 			elif n >= 3:
 				_spingi(gi, [["pv", 1]], ctx)
+		"imboscata_deserto", "imboscata_ora", "shai_hulud", "assalto", "bashar", "ingegnere", "ritirata", "intrigo_corte", "altro_turno", "coscrizione", "armamenti", "pugno_ferro", "quid_pro_quo", "spinta", "ricatto", "cassa_guerra", "cultura_macchine", "grande_cospirazione", "astuzia", "torrette", "rivale_negoziato", "dividendi", "truppe_rotta":
+			_speciale_ix(gi, f, ctx)
 		"mercato":
 			var mie := _conta_smf(gi)
 			var punti := 0
@@ -1200,7 +1296,7 @@ func _risposta(att: Dictionary, i: int) -> void:
 				_spingi(gi, [["infl2", "scelta"]], {})
 		"voce":
 			S["voce"] = {"c": o["c"], "g": gi}
-			_log("La Voce: %s è vietata agli avversari in questo round." % Dati.CASELLE[o["c"]]["nome"])
+			_log("La Voce: %s è vietata agli avversari in questo round." % Dati.casella(o["c"])["nome"])
 		"spia":
 			if i == 0:
 				_spingi(gi, [["elimina_se"], ["intrigo", 1]], d["ctx"])
@@ -1239,6 +1335,7 @@ func _risposta(att: Dictionary, i: int) -> void:
 		"scarta":
 			g["mano"].erase(o["id"])
 			g["scarti"].append(o["id"])
+			_scartata(gi, o["id"])
 			if d["resto"] > 1 and not g["mano"].is_empty():
 				_spingi(gi, [["_x", "scarta", d["resto"] - 1]], {})
 		"verifica":
@@ -1253,6 +1350,8 @@ func _risposta(att: Dictionary, i: int) -> void:
 				var k: int = g["intrighi"].find(d["id"])
 				if k != -1:
 					_gioca_intrigo(gi, k)
+		_:
+			_risposta_ix(att, i)
 
 # ------------------------------------------------------------------ passi del flusso di gioco
 func _flusso(gi: int, f: Array, ctx: Dictionary) -> void:
@@ -1301,17 +1400,19 @@ func _flusso(gi: int, f: Array, ctx: Dictionary) -> void:
 			_passa_turno()
 		"vittoria":
 			for id in g["intrighi"]:
-				if Dati.INTRIGHI[id]["tipo"] == "V":
-					var d: Dictionary = Dati.INTRIGHI[id]
+				if Dati.intrigo(id)["tipo"] == "V":
+					var d: Dictionary = Dati.intrigo(id)
 					_chiedi(gi, "vittoria", "Hai vinto il Conflitto: giocare %s?" % d["nome"], [{"t": "Sì, la gioco", "intrigo": id}, {"t": "No"}], {"id": id})
 					S["coda"].push_front({"g": gi, "fx": [["_x", "vittoria_altre", id]], "ctx": {}})
 					return
 		"vittoria_altre":
 			for id in g["intrighi"]:
-				if Dati.INTRIGHI[id]["tipo"] == "V" and id != f[2]:
-					_chiedi(gi, "vittoria", "Hai vinto il Conflitto: giocare %s?" % Dati.INTRIGHI[id]["nome"], [{"t": "Sì, la gioco", "intrigo": id}, {"t": "No"}], {"id": id})
+				if Dati.intrigo(id)["tipo"] == "V" and id != f[2]:
+					_chiedi(gi, "vittoria", "Hai vinto il Conflitto: giocare %s?" % Dati.intrigo(id)["nome"], [{"t": "Sì, la gioco", "intrigo": id}, {"t": "No"}], {"id": id})
 					return
 		"dopo_conflitto":
+			_corazzate_dopo(gi)
+		"dopo_conflitto2":
 			for j in S["G"].size():
 				S["G"][j]["scorta"] += S["G"][j]["conf"]
 				S["G"][j]["conf"] = 0
@@ -1321,6 +1422,8 @@ func _flusso(gi: int, f: Array, ctx: Dictionary) -> void:
 			S["cstadio"] = "fine"
 		"nuovo_round":
 			_nuovo_round()
+		"vinto", "dopo_rivela", "hundro":
+			_flusso_ix(gi, f, ctx)
 		"fine_partita":
 			_fine_partita()
 		"chiudi":
@@ -1337,7 +1440,7 @@ func _pesca_hagal() -> int:
 			S["scarti_hagal"] = []
 			_mescola(S["hagal"])
 		i = S["hagal"].pop_back()
-		if Dati.HAGAL[i]["c"] != "rimescola":
+		if Dati.hagal(i)["c"] != "rimescola":
 			break
 		# Rimescola: tutte le carte tornano nel mazzo, poi se ne rivela un'altra
 		S["hagal"] += S["scarti_hagal"]
@@ -1356,15 +1459,23 @@ func _turno_rivale(gi: int) -> void:
 		return
 	for tentativo in 80:
 		var i := _pesca_hagal()
-		var h: Dictionary = Dati.HAGAL[i]
+		var h: Dictionary = Dati.hagal(i)
 		var c: String = h["c"]
+		var hfx: Array = h["fx"]
+		if c == "spedizioni" and g["infl"]["gilda"] < 2:
+			if not h.has("alt"):
+				continue
+			c = h["alt"]
+			hfx = h["alt_fx"]
+		if c == "cantiere" and g["cor_scorta"] <= 0:
+			continue
 		if c == "raccolta":
 			c = ""
 			var meglio := -1
 			for k in ["bacino", "hagga", "distesa"]:
 				if not S["caselle"][k].is_empty() or S["bonus"][k] <= 0:
 					continue
-				var valore: int = S["bonus"][k] * 100 + Dati.CASELLE[k]["creatore"]
+				var valore: int = S["bonus"][k] * 100 + Dati.casella(k)["creatore"]
 				if valore > meglio:
 					meglio = valore
 					c = k
@@ -1376,29 +1487,31 @@ func _turno_rivale(gi: int) -> void:
 			continue
 		g["agenti"] -= 1
 		S["caselle"][c].append(gi)
-		var d: Dictionary = Dati.CASELLE[c]
+		var d: Dictionary = Dati.casella(c)
 		_log("%s invia un Agente a %s." % [g["nome"], d["nome"]])
 		_bonus_controllo(c)
 		var comb: bool = d.get("comb", false)
 		# difficoltà Esperto: nei Conflitti I e II non schiera se è già in vantaggio di 2 o più truppe
 		var schiera := comb
-		if comb and S["esperto"] and g["tipo"] == "rivale" and Dati.CONFLITTI[S["conflitto"]]["liv"] < 3:
+		if comb and S["esperto"] and g["tipo"] == "rivale" and Dati.conflitto(S["conflitto"])["liv"] < 3:
 			var altri := 0
 			for j in _avversari(gi):
 				altri = max(altri, S["G"][j]["conf"])
 			if g["conf"] >= altri + 2:
 				schiera = false
 		if h["c"] == "raccolta":
-			var n: int = Dati.CASELLE[c]["creatore"] + S["bonus"][c]
+			var n: int = Dati.casella(c)["creatore"] + S["bonus"][c]
 			S["bonus"][c] = 0
 			if g["tipo"] == "rivale":
 				g["spezia"] += n
 				_log("%s raccoglie %d spezia." % [g["nome"], n])
-		var fx: Array = h["fx"].duplicate(true)
+		var fx: Array = hfx.duplicate(true)
 		fx.append(["_x", "rivale_spende"])
 		fx.append(["_x", "rivale_fine"])
 		_spingi(gi, fx, {"comb_rivale": schiera, "casella": c})
 		if schiera:
+			g["cor_conf"] += g["cor_guarn"]
+			g["cor_guarn"] = 0
 			var n: int = min(2, g["guarn"])
 			g["guarn"] -= n
 			g["conf"] += n
@@ -1412,7 +1525,7 @@ func _anello_rivale(gi: int) -> void:
 	var g: Dictionary = S["G"][gi]
 	if g["tipo"] != "rivale":
 		return
-	_log("%s usa l'Anello con Sigillo: %s." % [g["nome"], Dati.LEADER[g["leader"]]["an"]])
+	_log("%s usa l'Anello con Sigillo: %s." % [g["nome"], Dati.leader(g["leader"])["an"]])
 	match g["leader"]:
 		"memnon":
 			g["spezia"] += 1
@@ -1449,6 +1562,9 @@ func _rivale_spende(gi: int) -> void:
 		_pv(gi, 1)
 		_log("%s spende 3 Intrighi: 1 Punto Vittoria." % g["nome"])
 	for r in [["acqua", 3], ["solari", 7], ["spezia", 7]]:
+		# con Ix i Rivali tengono la spezia per la Tecnologia, tranne nei Conflitti III
+		if r[0] == "spezia" and S["ix"] and Dati.conflitto(S["conflitto"]).get("liv", 3) < 3:
+			continue
 		while g[r[0]] >= r[1]:
 			g[r[0]] -= r[1]
 			_pv(gi, 1)
@@ -1457,12 +1573,14 @@ func _rivale_spende(gi: int) -> void:
 # ------------------------------------------------------------------ Combattimento
 func forza(gi: int) -> int:
 	var g: Dictionary = S["G"][gi]
-	return 0 if g["conf"] <= 0 else g["conf"] * 2 + g["spade"]
+	if g["conf"] + g["cor_conf"] <= 0:
+		return 0
+	return g["conf"] * 2 + g["cor_conf"] * (4 if g["leader"] == "rhombur" else 3) + g["spade"]
 
 func _inizio_combattimento() -> void:
 	S["fase"] = "combattimento"
 	S["cstadio"] = "intrighi"
-	_log("Combattimento: %s." % Dati.CONFLITTI[S["conflitto"]]["nome"])
+	_log("Combattimento: %s." % Dati.conflitto(S["conflitto"])["nome"])
 	var n: int = S["G"].size()
 	S["cgiro"] = []
 	for k in n:
@@ -1470,10 +1588,10 @@ func _inizio_combattimento() -> void:
 		var g: Dictionary = S["G"][j]
 		if g["tipo"] == "umano":
 			S["cgiro"].append(j)
-		elif g["conf"] > 0:
+		elif g["conf"] + g["cor_conf"] > 0:
 			var i := _pesca_hagal()
-			g["spade"] += Dati.HAGAL[i]["spade"]
-			_log("%s rivela una carta Casa di Hagal: %d spade." % [g["nome"], Dati.HAGAL[i]["spade"]])
+			g["spade"] += Dati.hagal(i)["spade"]
+			_log("%s rivela una carta Casa di Hagal: %d spade." % [g["nome"], Dati.hagal(i)["spade"]])
 	S["ci"] = 0
 	S["cpass"] = 0
 
@@ -1490,7 +1608,7 @@ func _risolvi_conflitto() -> void:
 			gruppi[-1].append(j)
 		else:
 			gruppi.append([j])
-	var prem: Array = Dati.CONFLITTI[S["conflitto"]]["prem"]
+	var prem: Array = Dati.conflitto(S["conflitto"])["prem"]
 	var quattro: bool = n == 4
 	var assegna := []   # [giocatore, posto (0-2)]
 	if gruppi.size() > 0:
@@ -1520,11 +1638,13 @@ func _risolvi_conflitto() -> void:
 		_log("%s: %d° posto nel Conflitto (forza %d)." % [S["G"][j]["nome"], a[1] + 1, forza(j)])
 		if S["G"][j]["tipo"] == "hagal":
 			# la Casa di Hagal non riscuote ricompense, ma toglie il controllo se vince
-			var luogo: String = Dati.CONFLITTI[S["conflitto"]].get("luogo", "")
+			var luogo: String = Dati.conflitto(S["conflitto"]).get("luogo", "")
 			if a[1] == 0 and luogo != "":
 				S["controllo"][luogo] = -1
 			continue
 		var fx: Array = prem[a[1]].duplicate(true)
+		if a[1] == 0:
+			fx.append(["_x", "vinto"])
 		if a[1] == 0 and S["G"][j]["tipo"] == "umano":
 			fx.append(["_x", "vittoria"])
 		cornici.append({"g": j, "fx": fx, "ctx": {"premio": true}})
@@ -1571,7 +1691,7 @@ func _nuovo_round() -> void:
 	S["voce"] = {}
 	S["esito"] = []
 	S["conflitto"] = S["conflitti"].pop_front()
-	var cf: Dictionary = Dati.CONFLITTI[S["conflitto"]]
+	var cf: Dictionary = Dati.conflitto(S["conflitto"])
 	_log("Round %d. Conflitto: %s." % [S["round"], cf["nome"]])
 	for gi in S["G"].size():
 		var g: Dictionary = S["G"][gi]
@@ -1587,8 +1707,15 @@ func _nuovo_round() -> void:
 			g["mentat_prossimo"] = false
 			g["agenti"] += 1
 			S["mentat"] = gi
+		g["tech_girate"] = []
+		g["spinta"] = false
+		g["turno_extra"] = false
 		if g["tipo"] == "umano":
 			_pesca(gi, 5 - g["mano"].size())
+			if "motore_holtzman" in g["tech"]:
+				_pesca(gi, 1)
+		if "flotta_navette" in g["tech"] and g["tipo"] != "hagal":
+			g["solari"] += 2
 	# i Maestri di Scherma dei Rivali
 	if S["modo"] == "solitario" and S["round"] == S["maestri_al_round"]:
 		for g in S["G"]:
@@ -1598,12 +1725,12 @@ func _nuovo_round() -> void:
 		_log("I Rivali ottengono il loro Maestro di Scherma: terzo Agente.")
 	# bonus difensivo di chi controlla la casella contesa
 	var luogo: String = cf.get("luogo", "")
-	if luogo != "" and S["controllo"][luogo] != -1:
-		var p: Dictionary = S["G"][S["controllo"][luogo]]
+	if luogo != "" and controllore(luogo) != -1:
+		var p: Dictionary = S["G"][controllore(luogo)]
 		if p["scorta"] > 0:
 			p["scorta"] -= 1
 			p["conf"] += 1
-			_log("%s difende %s: 1 truppa nel Conflitto." % [p["nome"], Dati.CASELLE[luogo]["nome"]])
+			_log("%s difende %s: 1 truppa nel Conflitto." % [p["nome"], Dati.casella(luogo)["nome"]])
 	S["turno"] = S["primo"]
 	S["ultimo_agente"] = false
 
@@ -1612,11 +1739,13 @@ func _fine_partita() -> void:
 	for gi in umani():
 		var g: Dictionary = S["G"][gi]
 		for id in g["intrighi"].duplicate():
-			var d: Dictionary = Dati.INTRIGHI[id]
+			var d: Dictionary = Dati.intrigo(id)
 			if "F" in d["tipo"]:
 				g["intrighi"].erase(id)
 				_log("%s rivela %s." % [g["nome"], d["nome"]])
 				_spingi(gi, d["fine"], {})
+	if S["ix"]:
+		_fine_ix()
 	# "chiudi" arriva dopo gli effetti di fine partita
 	S["coda"].append({"g": 0, "fx": [["_x", "chiudi"]], "ctx": {}})
 
@@ -1629,8 +1758,519 @@ func classifica() -> Array:
 		var x: Dictionary = S["G"][a]
 		var y: Dictionary = S["G"][b]
 		if x["pv"] != y["pv"]: return x["pv"] > y["pv"]
+		if ("chaumurky" in x["tech"]) != ("chaumurky" in y["tech"]): return "chaumurky" in x["tech"]
 		if x["spezia"] + x["spareggio"] != y["spezia"] + y["spareggio"]: return x["spezia"] + x["spareggio"] > y["spezia"] + y["spareggio"]
 		if x["solari"] != y["solari"]: return x["solari"] > y["solari"]
 		if x["acqua"] != y["acqua"]: return x["acqua"] > y["acqua"]
 		return x["guarn"] > y["guarn"])
 	return l
+
+# ================================================================== Ascesa di Ix
+func id_speciale(id: String) -> String:
+	return id
+
+func _unita_nel_conflitto(gi: int) -> int:
+	return S["G"][gi]["conf"] + S["G"][gi]["cor_conf"]
+
+## Tessere Tecnologia che il giocatore può usare adesso
+func tech_usabili(gi: int) -> Array:
+	var l := []
+	var g: Dictionary = S["G"][gi]
+	if not S["ix"] or g["tipo"] != "umano" or S["fase"] != "agenti":
+		return l
+	for id in g["tech"]:
+		var d: Dictionary = DatiIx.TECH[id]
+		if d.get("gira", false) and not id in g["tech_girate"]:
+			if d.has("costo_uso") and not _puo_pagare(gi, d["costo_uso"]):
+				continue
+			if d["uso"][0][0] == "scarta_per" and g["mano"].size() < d["uso"][0][1]:
+				continue
+			if id in ["droni", "ammiraglia"] and g["scorta"] <= 0:
+				continue
+			l.append(id)
+		elif d.has("uso_elimina") and _puo_pagare(gi, d["uso_elimina"]):
+			if id == "spie_soniche" and g["intrighi"].is_empty():
+				continue
+			l.append(id)
+	return l
+
+func _usa_tech(gi: int, id: String) -> void:
+	var g: Dictionary = S["G"][gi]
+	var d: Dictionary = DatiIx.TECH[id]
+	_log("%s usa la tessera %s." % [g["nome"], d["nome"]])
+	if d.get("gira", false):
+		g["tech_girate"].append(id)
+		_spingi(gi, d["uso"], {"turno": true})
+		return
+	_paga(gi, d["uso_elimina"])
+	g["tech"].erase(id)
+	if id == "satelliti_spia":
+		_spingi(gi, [["pv", 1]], {})
+	elif id == "spie_soniche":
+		var n: int = g["intrighi"].size()
+		for x in g["intrighi"]:
+			S["intrighi"].push_front(x)
+		g["intrighi"] = []
+		_intrigo(gi, n)
+
+func _costo_tech(gi: int, pila: int, sconto: int, in_solari: bool) -> Dictionary:
+	var g: Dictionary = S["G"][gi]
+	if S["tech_pile"][pila].is_empty():
+		return {}
+	var id: String = S["tech_pile"][pila][0]
+	var pieno: int = max(0, DatiIx.TECH[id]["costo"] - sconto)
+	var neg: int = min(g["negoziatori"], pieno)
+	var paga: int = pieno - neg
+	var ris := "spezia"
+	if g["spezia"] < paga:
+		if in_solari and g["solari"] >= paga:
+			ris = "solari"
+		else:
+			return {}
+	return {"id": id, "paga": paga, "neg": neg, "ris": ris, "pila": pila}
+
+func _compra_tech(gi: int, k: Dictionary) -> void:
+	var g: Dictionary = S["G"][gi]
+	g["negoziatori"] -= k["neg"]
+	g["scorta"] += k["neg"]
+	g[k["ris"]] -= k["paga"]
+	S["tech_pile"][k["pila"]].pop_front()
+	g["tech"].append(k["id"])
+	_log("%s acquisisce la tessera %s per %d %s." % [g["nome"], DatiIx.TECH[k["id"]]["nome"], k["paga"], k["ris"]])
+	_spingi(gi, DatiIx.TECH[k["id"]].get("acq", []), {})
+
+func _rivale_tech(gi: int, sconto: int) -> bool:
+	var meglio := {}
+	for p in 3:
+		var k := _costo_tech(gi, p, sconto, false)
+		if not k.is_empty() and (meglio.is_empty() or DatiIx.TECH[k["id"]]["costo"] > DatiIx.TECH[meglio["id"]]["costo"]):
+			meglio = k
+	if meglio.is_empty():
+		return false
+	_compra_tech(gi, meglio)
+	return true
+
+func _esegui_ix(gi: int, f: Array, ctx: Dictionary) -> void:
+	var g: Dictionary = S["G"][gi]
+	var umano: bool = g["tipo"] == "umano"
+	if not S["ix"] and f[0] != "elimina_in_gioco" and f[0] != "elimina_per" and f[0] != "scarta_per" and f[0] != "schiera_cor":
+		return
+	match f[0]:
+		"mercantile":
+			if g["tipo"] == "hagal":
+				return
+			if not umano:
+				if g["mercantile"] < 2:
+					g["mercantile"] += 1
+					_log("%s avanza il Mercantile." % g["nome"])
+				else:
+					g["mercantile"] = 0
+					g["solari"] += 5
+					for j in _avversari(gi):
+						if S["G"][j]["tipo"] != "hagal":
+							S["G"][j]["solari"] += 1
+					_log("%s richiama il Mercantile: dividendi, 2 truppe e 1 influenza." % g["nome"])
+					_spingi(gi, [["truppe", 2], ["infl", "scelta"]], ctx)
+				return
+			var op := []
+			if g["mercantile"] < 3:
+				op.append({"t": "Avanza il Mercantile al livello %d" % (g["mercantile"] + 1), "v": "avanza"})
+			if g["mercantile"] > 0:
+				op.append({"t": "Richiama il Mercantile e riscuoti le ricompense fino al livello %d" % g["mercantile"], "v": "richiama"})
+			_chiedi(gi, "mercantile", "Mercantile sulla Rotta commerciale", op, {"ctx": ctx})
+		"tech":
+			var sconto: int = f[1]
+			if g["tipo"] == "rivale":
+				_rivale_tech(gi, sconto)
+				return
+			if not umano:
+				return
+			var op := [{"t": "Non acquisto"}]
+			for p in 3:
+				var k := _costo_tech(gi, p, sconto, f.size() > 2)
+				if not k.is_empty():
+					var t := "%s: %d %s" % [DatiIx.TECH[k["id"]]["nome"], k["paga"], k["ris"]]
+					if k["neg"] > 0:
+						t += " e %d Negoziatori" % k["neg"]
+					op.append({"t": t, "k": k, "tech": k["id"]})
+			if op.size() > 1:
+				_chiedi(gi, "tech", "Acquisire una tessera Tecnologia?", op)
+		"negoziatore":
+			if g["scorta"] > 0:
+				g["scorta"] -= 1
+				g["negoziatori"] += 1
+				_log("%s invia un Negoziatore su Ix." % g["nome"])
+		"corazzata":
+			if g["cor_scorta"] > 0:
+				g["cor_scorta"] -= 1
+				if not umano and ctx.get("comb_rivale", false):
+					g["cor_conf"] += 1
+				else:
+					g["cor_guarn"] += 1
+				_log("%s commissiona una corazzata." % g["nome"])
+		"scarta_per":
+			if umano and g["mano"].size() >= f[1]:
+				_chiedi_scarto(gi, f[1], f[2], ctx, true)
+		"schiera_cor":
+			if umano and g["cor_guarn"] > 0:
+				_chiedi(gi, "schiera_cor", "Quante corazzate schieri nel Conflitto?", _numeri(0, g["cor_guarn"]))
+		"elimina_in_gioco", "elimina_per":
+			if not umano:
+				return
+			var op := [{"t": "Nessuna carta"}]
+			var zone := ["giocate", "rivelate"] if f[0] == "elimina_in_gioco" else ["mano", "scarti", "giocate"]
+			for zona in zone:
+				var visti := {}
+				for id in g[zona]:
+					if not visti.has(id):
+						visti[id] = true
+						op.append({"t": Dati.carta(id)["nome"], "zona": zona, "id": id, "carta": id})
+			if op.size() > 1:
+				_chiedi(gi, "elimina_per", "Elimina 1 carta" + (" in gioco" if f[0] == "elimina_in_gioco" else ""), op, {"fx": f[1] if f.size() > 1 else [], "ctx": ctx})
+
+func _chiedi_scarto(gi: int, resta: int, fx: Array, ctx: Dictionary, facoltativo: bool) -> void:
+	var g: Dictionary = S["G"][gi]
+	var op := []
+	if facoltativo:
+		op.append({"t": "Non scarto"})
+	var visti := {}
+	for id in g["mano"]:
+		if not visti.has(id):
+			visti[id] = true
+			op.append({"t": Dati.carta(id)["nome"], "id": id, "carta": id})
+	_chiedi(gi, "scarta_per", "Scarta %d carte per ottenere: %s" % [resta, testo_fx(fx)] if resta > 1 else "Scarta 1 carta per ottenere: %s" % testo_fx(fx), op, {"resta": resta, "fx": fx, "ctx": ctx})
+
+func _risposta_ix(att: Dictionary, i: int) -> void:
+	var gi: int = att["per"]
+	var g: Dictionary = S["G"][gi]
+	var o: Dictionary = att["op"][i]
+	var d: Dictionary = att.get("dati", {})
+	match att["k"]:
+		"mercantile":
+			if o["v"] == "avanza":
+				g["mercantile"] += 1
+				_log("%s avanza il Mercantile al livello %d." % [g["nome"], g["mercantile"]])
+			else:
+				var liv: int = g["mercantile"]
+				g["mercantile"] = 0
+				_log("%s richiama il Mercantile dal livello %d." % [g["nome"], liv])
+				var fx := [["oppure", [["sp", "dividendi"]], [["spezia", 2]]]]
+				if liv >= 2:
+					fx += [["sp", "truppe_rotta"], ["infl", "scelta"]]
+				if liv >= 3:
+					fx.append(["tech", 2])
+				_spingi(gi, fx, d["ctx"])
+		"tech":
+			if o.has("k"):
+				_compra_tech(gi, o["k"])
+		"scarta_per":
+			if o.has("id"):
+				g["mano"].erase(o["id"])
+				g["scarti"].append(o["id"])
+				if d["resta"] > 1:
+					_chiedi_scarto(gi, d["resta"] - 1, d["fx"], d["ctx"], false)
+					S["coda"].push_front({"g": gi, "fx": [["_scarico", o["id"]]], "ctx": {}})
+				else:
+					_spingi(gi, d["fx"], d["ctx"])
+					_scartata(gi, o["id"])
+		"schiera_cor":
+			g["cor_guarn"] -= o["n"]
+			g["cor_conf"] += o["n"]
+			g["schierate"] += o["n"]
+			if o["n"] > 0:
+				_log("%s schiera %d corazzate nel Conflitto." % [g["nome"], o["n"]])
+		"elimina_per":
+			if o.has("id"):
+				g[o["zona"]].erase(o["id"])
+				_spingi(gi, d["fx"], d["ctx"])
+				_eliminata(gi, o["id"])
+		"cor_luogo":
+			g["cor_conf"] -= 1
+			if o.has("c"):
+				S["cor_luogo"][o["c"]] = gi
+				S["cor_round"][o["c"]] = S["round"]
+				_log("La corazzata di %s controlla %s fino al prossimo Combattimento." % [g["nome"], Dati.casella(o["c"])["nome"]])
+			else:
+				g["cor_scorta"] += 1
+				_spingi(gi, [["pv", 1]], {})
+			g["cor_guarn"] += g["cor_conf"]
+			g["cor_conf"] = 0
+		"ritirata":
+			if i == 0:
+				var t: int = min(3, g["conf"])
+				g["conf"] -= t
+				g["guarn"] += t
+				g["cor_conf"] -= 3 - t
+				g["cor_guarn"] += 3 - t
+				_spingi(gi, [["infl", "scelta"]], {})
+		"ingegnere":
+			if i == 0:
+				g["rivelate"].erase("ingegnere")
+				_spingi(gi, [["pv", 1]], {})
+				_eliminata(gi, "ingegnere")
+		"intrigo_corte":
+			if o.has("i"):
+				S["intrighi"].push_front(g["intrighi"][o["i"]])
+				g["intrighi"].remove_at(o["i"])
+				_intrigo(gi, 1)
+		"ricatto":
+			_influenza(gi, o["f"], -1)
+			g["spade"] += 5
+		"astuzia1":
+			_influenza(gi, o["f"], -1)
+			var op := []
+			for fz in Dati.FAZIONI:
+				if fz != o["f"]:
+					op.append({"t": Dati.NOME_FAZIONE[fz], "f": fz})
+			_chiedi(gi, "infl", "Astuzia: dove ottieni 1 influenza?", op, {"n": 1})
+		"imboscata":
+			if o.has("j"):
+				var a: Dictionary = S["G"][o["j"]]
+				if a["conf"] > 0:
+					a["conf"] -= 1
+					a["guarn"] += 1
+				else:
+					a["cor_conf"] -= 1
+					a["cor_guarn"] += 1
+				_log("%s deve ritirare un'unità." % a["nome"])
+				if d["resta"] > 1:
+					_imboscata(gi, d["resta"] - 1)
+		"hundro":
+			var tenuta: String = S["intrighi"][S["intrighi"].size() - 1 - o["i"]]
+			S["intrighi"].erase(tenuta)
+			g["intrighi"].append(tenuta)
+
+func _imboscata(gi: int, resta: int) -> void:
+	var op := [{"t": "Basta così"}]
+	for j in _avversari(gi):
+		if _unita_nel_conflitto(j) > 0:
+			op.append({"t": "%s ritira un'unità" % S["G"][j]["nome"], "j": j})
+	if op.size() > 1:
+		_chiedi(gi, "imboscata", "Imboscata nel Deserto: puoi far ritirare ancora %d unità nemiche" % resta, op, {"resta": resta})
+
+func _flusso_ix(gi: int, f: Array, ctx: Dictionary) -> void:
+	var g: Dictionary = S["G"][gi]
+	match f[1]:
+		"vinto":
+			if "trappole_vento" in g["tech"]:
+				g["acqua"] += 1
+				_log("%s: Trappole a Vento, 1 acqua." % g["nome"])
+			if g["spinta"]:
+				g["solari"] += 2
+		"dopo_rivela":
+			if "artiglieria" in g["tech"]:
+				g["spade"] += g["carte_spade"]
+			if "armi_proibite" in g["tech"] and g["consiglio"]:
+				g["spade"] += 4
+			g["spade"] += g["rivelate"].count("bashar") * max(0, g["carte_spade"] - 1)
+			if "smaltimento" in g["tech"] and g["pers"] >= 6:
+				_spingi(gi, [["elimina_in_gioco"]], {})
+			if g["leader"] == "armand":
+				var n := 0
+				for c in Dati.ordine_caselle():
+					if gi in S["caselle"][c] and Dati.casella(c)["ic"] in ["land", "citta", "spezia"]:
+						n += 1
+				if n >= 2:
+					_spingi(gi, [["elimina_in_gioco"]], {})
+		"hundro":
+			if S["intrighi"].size() >= 2:
+				var a: String = S["intrighi"][-1]
+				var b: String = S["intrighi"][-2]
+				_chiedi(gi, "hundro", "Intelligence: quale Intrigo tieni?", [{"t": Dati.intrigo(a)["nome"], "intrigo": a, "i": 0}, {"t": Dati.intrigo(b)["nome"], "intrigo": b, "i": 1}])
+
+func _speciale_ix(gi: int, f: Array, ctx: Dictionary) -> void:
+	var g: Dictionary = S["G"][gi]
+	var umano: bool = g["tipo"] == "umano"
+	match f[1]:
+		"imboscata_deserto":
+			# si risolve dopo lo schieramento di questo turno
+			if not S["coda"].is_empty() and S["coda"][0]["fx"].size() > 0:
+				S["coda"][0]["fx"].insert(S["coda"][0]["fx"].size() - 1, ["sp", "imboscata_ora"])
+		"imboscata_ora":
+			if g["schierate"] > 0:
+				_imboscata(gi, g["schierate"])
+		"shai_hulud":
+			_spingi(gi, [["elimina_per", [["truppe", 2]]]], ctx)
+		"assalto":
+			g["spade"] += 3 * g["cor_conf"]
+		"bashar":
+			pass
+		"ingegnere":
+			if umano and g["tech"].size() >= 3:
+				_chiedi(gi, "ingegnere", "Eliminare Ingegnere Ixiano per 1 Punto Vittoria?", [{"t": "Sì"}, {"t": "No"}])
+		"ritirata":
+			if umano and _unita_nel_conflitto(gi) >= 3:
+				_chiedi(gi, "ritirata", "Ritirare 3 unità per ottenere 1 influenza?", [{"t": "Sì"}, {"t": "No"}])
+		"intrigo_corte":
+			if umano and not g["intrighi"].is_empty():
+				var op := [{"t": "Non uso l'effetto"}]
+				for k in g["intrighi"].size():
+					op.append({"t": Dati.intrigo(g["intrighi"][k])["nome"], "i": k, "intrigo": g["intrighi"][k]})
+				_chiedi(gi, "intrigo_corte", "Metti 1 Intrigo in fondo al mazzo per pescarne 1", op)
+		"altro_turno":
+			g["turno_extra"] = true
+		"coscrizione":
+			var op := []
+			for k in S["fila"].size():
+				if Dati.carta(S["fila"][k])["costo"] <= 3:
+					op.append({"t": Dati.carta(S["fila"][k])["nome"], "da": "fila", "i": k, "id": S["fila"][k], "carta": S["fila"][k]})
+			if S["riserva"]["emissari"] > 0:
+				op.append({"t": "Emissari di Arrakis", "da": "ris", "i": 0, "id": "emissari", "carta": "emissari"})
+			if umano and not op.is_empty():
+				_chiedi(gi, "protocolli2", "Coscrizione: scegli la carta da acquisire", op, {"cima": false})
+		"armamenti":
+			if S["fase"] == "combattimento":
+				g["spade"] += 4
+			elif g["solari"] >= 3:
+				g["solari"] -= 3
+				_spingi(gi, [["corazzata"]], ctx)
+		"pugno_ferro":
+			var c: String = g["ultima_casella"]
+			if c != "" and Dati.casella(c)["ic"] in Dati.FAZIONI and g["guarn"] + g["conf"] > 0:
+				if g["guarn"] > 0:
+					g["guarn"] -= 1
+				else:
+					g["conf"] -= 1
+				g["scorta"] += 1
+				_influenza(gi, Dati.casella(c)["ic"], 1)
+		"quid_pro_quo":
+			for fz in Dati.FAZIONI:
+				for c in Dati.ordine_caselle():
+					if Dati.casella(c)["ic"] == fz and gi in S["caselle"][c]:
+						_influenza(gi, fz, 1)
+						break
+		"spinta":
+			g["spinta"] = true
+		"ricatto":
+			var op := []
+			for fz in Dati.FAZIONI:
+				if g["infl"][fz] >= 1:
+					op.append({"t": "Perdi 1 influenza " + Dati.NOME_FAZIONE[fz], "f": fz})
+			if not op.is_empty():
+				_chiedi(gi, "ricatto", "Ricatto: perdi 1 influenza per 5 spade", op)
+		"cassa_guerra":
+			if g["solari"] >= 10:
+				_spingi(gi, [["pv", 1]], ctx)
+		"cultura_macchine":
+			if g["tech"].size() >= 3:
+				_spingi(gi, [["pv", 1]], ctx)
+		"grande_cospirazione":
+			var n := 0
+			if g["cor_scorta"] == 0:
+				n += 1
+			if _conta_smf(gi) >= 1:
+				n += 1
+			var alte := 0
+			for fz in Dati.FAZIONI:
+				if g["infl"][fz] >= 4:
+					alte += 1
+			if alte >= 2:
+				n += 1
+			if g["consiglio"]:
+				n += 1
+			if n >= 3:
+				_spingi(gi, [["pv", 2 if n == 4 else 1]], ctx)
+		"astuzia":
+			if S["fase"] == "combattimento":
+				g["spade"] += 2
+			else:
+				var op := []
+				for fz in Dati.FAZIONI:
+					if g["infl"][fz] >= 1:
+						op.append({"t": "Perdi 1 influenza " + Dati.NOME_FAZIONE[fz], "f": fz})
+				if not op.is_empty():
+					_chiedi(gi, "astuzia1", "Astuzia: perdi 1 influenza per ottenerne 1 altrove", op)
+		"torrette":
+			for j in _avversari(gi):
+				if S["G"][j]["cor_conf"] > 0:
+					S["G"][j]["cor_conf"] -= 1
+					S["G"][j]["cor_guarn"] += 1
+		"rivale_negoziato":
+			if not _rivale_tech(gi, 1):
+				_spingi(gi, [["negoziatore"]], ctx)
+		"dividendi":
+			for j in _avversari(gi):
+				if S["G"][j]["tipo"] != "hagal":
+					S["G"][j]["solari"] += 1
+			_spingi(gi, [["solari", 5]], ctx)
+		"truppe_rotta":
+			var n := 2 + (1 if "trasporti" in g["tech"] else 0)
+			var fx := [["truppe", n]]
+			if "trasporti" in g["tech"]:
+				fx.append(["schiera_g", n])
+			_spingi(gi, fx, ctx)
+
+## Fine del Combattimento: le corazzate tornano in guarnigione, quella del vincitore prende una casella
+func _corazzate_dopo(gi: int) -> void:
+	S["coda"].push_front({"g": 0, "fx": [["_x", "dopo_conflitto2"]], "ctx": {}})
+	for c in S["cor_luogo"]:
+		if S["cor_luogo"][c] != -1 and S["cor_round"][c] < S["round"]:
+			S["G"][S["cor_luogo"][c]]["cor_guarn"] += 1
+			S["cor_luogo"][c] = -1
+	var primi := []
+	for e in S["esito"]:
+		if e["posto"] == 0:
+			primi.append(e["g"])
+	var vincitore: int = primi[0] if primi.size() == 1 else -1
+	for j in S["G"].size():
+		var g: Dictionary = S["G"][j]
+		if j != vincitore or g["tipo"] == "hagal":
+			g["cor_guarn"] += g["cor_conf"]
+			g["cor_conf"] = 0
+	if vincitore == -1 or S["G"][vincitore]["cor_conf"] <= 0:
+		return
+	var v: Dictionary = S["G"][vincitore]
+	var liberi := []
+	for c in ["bacino", "arrakeen", "carthag"]:
+		if S["cor_luogo"][c] == -1:
+			liberi.append(c)
+	if v["tipo"] == "umano":
+		var op := []
+		for c in liberi:
+			op.append({"t": "Controlla " + Dati.casella(c)["nome"], "c": c})
+		if "ordigni" in v["tech"]:
+			op.append({"t": "Ordigni: rimetti la corazzata nella scorta per 1 Punto Vittoria"})
+		if op.is_empty():
+			v["cor_guarn"] += v["cor_conf"]
+			v["cor_conf"] = 0
+		else:
+			_chiedi(vincitore, "cor_luogo", "La tua corazzata prende il controllo di una casella", op)
+		return
+	# Rivale: copre il Controllo di un avversario, evita il proprio; poi Bacino, Arrakeen, Carthag
+	var scelta := ""
+	for c in liberi:
+		if S["controllo"][c] != -1 and S["controllo"][c] != vincitore:
+			scelta = c
+			break
+	if scelta == "":
+		for c in liberi:
+			if S["controllo"][c] != vincitore:
+				scelta = c
+				break
+	if scelta == "" and not liberi.is_empty():
+		scelta = liberi[0]
+	if scelta != "":
+		v["cor_conf"] -= 1
+		S["cor_luogo"][scelta] = vincitore
+		S["cor_round"][scelta] = S["round"]
+		_log("La corazzata di %s controlla %s." % [v["nome"], Dati.casella(scelta)["nome"]])
+	v["cor_guarn"] += v["cor_conf"]
+	v["cor_conf"] = 0
+
+func _fine_ix() -> void:
+	for gi in S["G"].size():
+		var g: Dictionary = S["G"][gi]
+		if g["tipo"] == "hagal":
+			continue
+		var punti := 0
+		if "motore_holtzman" in g["tech"] and _conta_smf(gi) >= 2:
+			punti += 1
+		if "memoregistratori" in g["tech"] and g["infl"].values().min() >= 3:
+			punti += 1
+		if "satelliti_spia" in g["tech"]:
+			for fz in Dati.FAZIONI:
+				if g["infl"][fz] <= 1:
+					punti += 1
+		if punti > 0:
+			_log("%s: %d Punti Vittoria dalle tessere Tecnologia." % [g["nome"], punti])
+			_pv(gi, punti)

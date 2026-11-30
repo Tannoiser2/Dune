@@ -234,33 +234,93 @@ const DIFFICOLTA := {
 	"kwisatz": {"nome": "Kwisatz Haderach (esperto+)", "extra_giocatore": false, "mentat5": true, "truppe_rivali": 3, "carte_maestri": 3, "intrigo_rivali": true, "esperto": true, "senza_maestro": true},
 }
 
+## true quando la partita usa l'espansione Ascesa di Ix (lo imposta il Motore)
+static var ix := false
+
 static func carta(id: String) -> Dictionary:
 	if IMPERO.has(id):
 		return IMPERO[id]
+	if DatiIx.IMPERO.has(id):
+		return DatiIx.IMPERO[id]
 	return ALTRE.get(id, {})
 
 static func file_carta(id: String) -> String:
 	if IMPERO.has(id):
 		return "res://assets/img/carte/imp_%02d.webp" % IMPERO[id]["img"]
+	if DatiIx.IMPERO.has(id):
+		return "res://assets/img/ix/%s.webp" % DatiIx.IMPERO[id]["f"]
 	return "res://assets/img/carte/%s.webp" % ALTRE[id]["file"]
 
+static func intrigo(id: String) -> Dictionary:
+	return INTRIGHI[id] if INTRIGHI.has(id) else DatiIx.INTRIGHI[id]
+
 static func file_intrigo(id: String) -> String:
-	return "res://assets/img/carte/int_%02d.webp" % INTRIGHI[id]["img"]
+	if INTRIGHI.has(id):
+		return "res://assets/img/carte/int_%02d.webp" % INTRIGHI[id]["img"]
+	return "res://assets/img/ix/int_%02d.webp" % DatiIx.INTRIGHI[id]["f"]
+
+static func conflitto(id: String) -> Dictionary:
+	return CONFLITTI[id] if CONFLITTI.has(id) else DatiIx.CONFLITTI.get(id, {})
 
 static func file_conflitto(id: String) -> String:
-	return "res://assets/img/carte/%s.webp" % CONFLITTI[id]["file"]
+	if CONFLITTI.has(id):
+		return "res://assets/img/carte/%s.webp" % CONFLITTI[id]["file"]
+	return "res://assets/img/ix/%s.webp" % DatiIx.CONFLITTI[id]["f"]
+
+## Carte Hagal: indici da 100 in su = carte di Ix
+static func hagal(i: int) -> Dictionary:
+	return HAGAL[i] if i < 100 else DatiIx.HAGAL[i - 100]
 
 static func file_hagal(i: int) -> String:
-	return "res://assets/img/carte/hag_%02d.webp" % HAGAL[i]["img"]
+	if i < 100:
+		return "res://assets/img/carte/hag_%02d.webp" % HAGAL[i]["img"]
+	return "res://assets/img/ix/hag_%02d.webp" % DatiIx.HAGAL[i - 100]["f"]
+
+static func leader_esiste(id: String) -> bool:
+	return LEADER.has(id) or DatiIx.LEADER.has(id)
+
+static func leader(id: String) -> Dictionary:
+	return LEADER[id] if LEADER.has(id) else DatiIx.LEADER[id]
 
 static func file_leader(id: String) -> String:
-	return "res://assets/img/leader/leader_%d.webp" % LEADER[id]["img"]
+	if LEADER.has(id):
+		return "res://assets/img/leader/leader_%d.webp" % LEADER[id]["img"]
+	return "res://assets/img/ix/leader_%02d.webp" % DatiIx.LEADER[id]["f"]
+
+static func ordine_leader() -> Array:
+	return ORDINE_LEADER + DatiIx.ORDINE_LEADER if ix else ORDINE_LEADER
+
+static func casella(c: String) -> Dictionary:
+	if DatiIx.CASELLE.has(c):
+		return DatiIx.CASELLE[c]
+	if ix and DatiIx.SPOSTA.has(c):
+		var d: Dictionary = CASELLE[c].duplicate()
+		d["pos"] = DatiIx.SPOSTA[c]
+		return d
+	return CASELLE[c]
+
+## Caselle in gioco, nell'ordine del tabellone
+static func ordine_caselle() -> Array:
+	if not ix:
+		return ORDINE_CASELLE
+	var l := []
+	for c in ORDINE_CASELLE:
+		if not c in DatiIx.TOLTE:
+			l.append(c)
+	return l + DatiIx.ORDINE
+
+static func tutte_caselle() -> Array:
+	return ORDINE_CASELLE + DatiIx.ORDINE
 
 static func mazzo_impero() -> Array:
 	var m := []
 	for id in IMPERO:
 		for i in IMPERO[id].get("n", 1):
 			m.append(id)
+	if ix:
+		for id in DatiIx.IMPERO:
+			for i in DatiIx.IMPERO[id].get("n", 1):
+				m.append(id)
 	return m
 
 static func mazzo_intrighi() -> Array:
@@ -268,15 +328,35 @@ static func mazzo_intrighi() -> Array:
 	for id in INTRIGHI:
 		for i in INTRIGHI[id].get("n", 1):
 			m.append(id)
+	if ix:
+		m += DatiIx.INTRIGHI.keys()
 	return m
 
-## Mazzo Hagal per il numero di giocatori umani (1 o 2): indici in HAGAL
+static func conflitti_per_livello() -> Dictionary:
+	var liv := {1: [], 2: [], 3: []}
+	for id in CONFLITTI:
+		liv[CONFLITTI[id]["liv"]].append(id)
+	if ix:
+		for id in DatiIx.CONFLITTI:
+			liv[DatiIx.CONFLITTI[id]["liv"]].append(id)
+	return liv
+
+## Mazzo Hagal per il numero di giocatori umani (1 o 2): indici per Dati.hagal()
 static func mazzo_hagal(umani: int) -> Array:
 	var m := []
 	for i in HAGAL.size():
 		var h: Dictionary = HAGAL[i]
 		if h.has("g") and h["g"] != umani:
 			continue
+		if ix and h["c"] in ["oratoria", "radunare"]:
+			continue
 		for k in h.get("n", 1):
 			m.append(i)
+	if ix:
+		for i in DatiIx.HAGAL.size():
+			var h: Dictionary = DatiIx.HAGAL[i]
+			if h.has("g") and h["g"] != umani:
+				continue
+			for k in h.get("n", 1):
+				m.append(100 + i)
 	return m

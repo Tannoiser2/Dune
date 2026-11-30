@@ -225,8 +225,8 @@ func _tocco(pos: Vector2) -> void:
 	var q := da + dir * t
 	var meglio := ""
 	var dmin := 1.25
-	for c in Dati.CASELLE:
-		var d := q.distance_to(p3(Dati.CASELLE[c]["pos"]))
+	for c in Dati.tutte_caselle():
+		var d := q.distance_to(p3(Dati.casella(c)["pos"]))
 		if d < dmin:
 			dmin = d
 			meglio = c
@@ -252,7 +252,7 @@ func evidenzia(l: Array) -> void:
 		mat.emission = Color(1.0, 0.7, 0.15)
 		mat.emission_energy_multiplier = 0.9
 		m.material_override = mat
-		m.position = p3(Dati.CASELLE[c]["pos"], 0.06)
+		m.position = p3(Dati.casella(c)["pos"], 0.06)
 		segni.add_child(m)
 
 func _process(d: float) -> void:
@@ -324,7 +324,7 @@ func aggiorna(stato: Dictionary) -> void:
 			m.mesh = mesh_agente
 			m.material_override = _mat(col[l[k]], 0.45)
 			m.scale = Vector3(1.05, 1.05, 1.05)
-			m.position = p3(Dati.CASELLE[c]["pos"]) + Vector3((k - (l.size() - 1) * 0.5) * 0.7, 0, 0.05)
+			m.position = p3(Dati.casella(c)["pos"]) + Vector3((k - (l.size() - 1) * 0.5) * 0.7, 0, 0.05)
 			pezzi.add_child(m)
 	# Mentat sulla sua casella finché nessuno lo prende
 	if S["mentat"] == -1:
@@ -377,4 +377,4 @@ func aggiorna(stato: Dictionary) -> void:
 			_disco(p3(Dati.POS_CONSIGLIO[gi]), col[gi], 0.2, 0.14)
 	# la Voce
 	if S["voce"].has("c"):
-		_scritta(p3(Dati.CASELLE[S["voce"]["c"]]["pos"], 0.03) + Vector3(0, 0, 0.75), "VIETATA", Color(0.9, 0.6, 1.0), 0.008)
+		_scritta(p3(Dati.casella(S["voce"]["c"])["pos"], 0.03) + Vector3(0, 0, 0.75), "VIETATA", Color(0.9, 0.6, 1.0), 0.008)

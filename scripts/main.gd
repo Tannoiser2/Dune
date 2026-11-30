@@ -176,7 +176,7 @@ func _griglia_leader(scelto: String, quando: Callable, solo_rivali := false) -> 
 	g.columns = 4
 	g.add_theme_constant_override("h_separation", 10)
 	g.add_theme_constant_override("v_separation", 10)
-	for id in Dati.ORDINE_LEADER:
+	for id in Dati.ordine_leader():
 		var b := UI.carta(Dati.file_leader(id), 168, quando.bind(id))
 		b.modulate = Color.WHITE if id == scelto else Color(0.5, 0.5, 0.5)
 		g.add_child(b)
@@ -186,7 +186,7 @@ func _menu_solitario() -> void:
 	var v := _pagina_menu("Solitario")
 	v.add_child(UI.testo("Scegli il tuo Leader", 24, UI.ORO))
 	v.add_child(_griglia_leader(scelte["leader"], func(id): scelte["leader"] = id; _menu_solitario()))
-	var l: Dictionary = Dati.LEADER[scelte["leader"]]
+	var l: Dictionary = Dati.leader(scelte["leader"])
 	v.add_child(UI.paragrafo("%s - %s: %s  Anello, %s: %s" % [l["nome"], l["ab"], l["ab_testo"], l["an"], l["an_testo"]], 960, 20))
 	v.add_child(UI.testo("Difficoltà", 24, UI.ORO))
 	var r := HBoxContainer.new()
@@ -204,8 +204,8 @@ func _menu_solitario() -> void:
 
 func _avvia_solitario() -> void:
 	var possibili := []
-	for id in Dati.ORDINE_LEADER:
-		if Dati.LEADER[id]["rivale"] and id != scelte["leader"]:
+	for id in Dati.ordine_leader():
+		if Dati.leader(id)["rivale"] and id != scelte["leader"]:
 			possibili.append(id)
 	possibili.shuffle()
 	tv = false
@@ -230,9 +230,9 @@ func _menu_locale() -> void:
 		nome.custom_minimum_size.x = 330
 		riga.add_child(nome)
 		var id: String = scelte["leader_l"][i]
-		riga.add_child(UI.bottone(Dati.LEADER[id]["nome"], func():
-			var k: int = Dati.ORDINE_LEADER.find(scelte["leader_l"][i])
-			scelte["leader_l"][i] = Dati.ORDINE_LEADER[(k + 1) % 8]
+		riga.add_child(UI.bottone(Dati.leader(id)["nome"], func():
+			var k: int = Dati.ordine_leader().find(scelte["leader_l"][i])
+			scelte["leader_l"][i] = Dati.ordine_leader()[(k + 1) % 8]
 			_menu_locale(), 520, 22, UI.SABBIA))
 		v.add_child(riga)
 	v.add_child(UI.paragrafo("Tocca il nome del Leader per cambiarlo.", 900, 18, UI.GRIGIO))
@@ -283,7 +283,7 @@ func _lobby() -> void:
 	c.add_child(UI.testo("Giocatori entrati: %d" % lobby.size(), 24, UI.ORO))
 	for uid in lobby:
 		var led: String = lobby[uid].get("leader", "")
-		c.add_child(UI.testo("%s - %s" % [lobby[uid]["nome"], Dati.LEADER[led]["nome"] if led != "" else "sceglie il Leader"], 22))
+		c.add_child(UI.testo("%s - %s" % [lobby[uid]["nome"], Dati.leader(led)["nome"] if led != "" else "sceglie il Leader"], 22))
 	if lobby.is_empty():
 		c.add_child(UI.paragrafo("Da 1 a 4 telefoni. Con un solo telefono si gioca in solitario contro i Rivali; in due c'è la Casa di Hagal.", 520, 19, UI.GRIGIO))
 	var r2 := HBoxContainer.new()
@@ -298,7 +298,7 @@ func _lobby() -> void:
 func _avvia_tv() -> void:
 	var g := []
 	remoti = {}
-	var liberi: Array = Dati.ORDINE_LEADER.duplicate()
+	var liberi: Array = Dati.ordine_leader().duplicate()
 	for uid in lobby:
 		liberi.erase(lobby[uid].get("leader", ""))
 	liberi.shuffle()
@@ -313,8 +313,8 @@ func _avvia_tv() -> void:
 	tv = true
 	if g.size() == 1:
 		var possibili := []
-		for id in Dati.ORDINE_LEADER:
-			if Dati.LEADER[id]["rivale"] and id != g[0]["leader"]:
+		for id in Dati.ordine_leader():
+			if Dati.leader(id)["rivale"] and id != g[0]["leader"]:
 				possibili.append(id)
 		possibili.shuffle()
 		_avvia({"modo": "solitario", "giocatori": g, "rivali": [possibili[0], possibili[1]], "difficolta": scelte["diff"], "seme": rng.randi()})
@@ -353,7 +353,7 @@ func _azione_remota(e: Dictionary) -> void:
 		return
 	var uid: String = e.get("uid", "")
 	if e.get("k", "") == "leader":
-		if m == null and lobby.has(uid) and Dati.LEADER.has(p.get("id", "")):
+		if m == null and lobby.has(uid) and Dati.leader_esiste(p.get("id", "")):
 			lobby[uid]["leader"] = p["id"]
 			_lobby()
 		return
@@ -501,7 +501,7 @@ func _disegna_destra() -> void:
 		fase = "Fine della partita"
 	var testa := HBoxContainer.new()
 	testa.add_theme_constant_override("separation", 10)
-	var cf: Dictionary = Dati.CONFLITTI.get(S["conflitto"], {})
+	var cf: Dictionary = Dati.conflitto(S["conflitto"])
 	if not cf.is_empty():
 		testa.add_child(UI.carta(Dati.file_conflitto(S["conflitto"]), 190, func(): _anteprima(Dati.file_conflitto(S["conflitto"]), [])))
 	var tv2 := VBoxContainer.new()
@@ -538,7 +538,7 @@ func _disegna_destra() -> void:
 			r1.add_child(UI.testo("%d PV" % g["pv"], 26, UI.ORO, true))
 		v.add_child(r1)
 		if g["tipo"] == "umano" and g["leader"] != "":
-			var bl := UI.testo(Dati.LEADER[g["leader"]]["nome"] + (" - ha rivelato" if g["rivelato"] else ""), 16, UI.GRIGIO)
+			var bl := UI.testo(Dati.leader(g["leader"])["nome"] + (" - ha rivelato" if g["rivelato"] else ""), 16, UI.GRIGIO)
 			bl.clip_text = true
 			bl.custom_minimum_size.x = larg - 40
 			v.add_child(bl)
@@ -719,7 +719,7 @@ func _casella(c: String) -> void:
 	if m == null or m.S["attesa"] == null:
 		return
 	var att: Dictionary = m.S["attesa"]
-	var d: Dictionary = Dati.CASELLE[c]
+	var d: Dictionary = Dati.casella(c)
 	if att["tipo"] == "turno" and _locale(att["g"]) and carta_scelta >= 0 and c in m.caselle_per_carta(att["g"], carta_scelta):
 		_fai({"t": "agente", "carta": carta_scelta, "casella": c})
 		return
@@ -888,11 +888,11 @@ func _pubblica() -> void:
 			mano.append({"nome": Dati.carta(id)["nome"], "img": _f(Dati.file_carta(id))})
 		var intr := []
 		for id in g["intrighi"]:
-			intr.append({"nome": Dati.INTRIGHI[id]["nome"], "img": _f(Dati.file_intrigo(id))})
+			intr.append({"nome": Dati.intrigo(id)["nome"], "img": _f(Dati.file_intrigo(id))})
 		mani[remoti[gi]] = {"posto": gi, "mano": mano, "intrighi": intr, "mazzo": g["mazzo"].size(), "scarti": g["scarti"].size(),
 			"leader_img": _f(Dati.file_leader(g["leader"]))}
 	var d := {"n": contatore, "round": S["round"], "fase": S["fase"], "G": gioc, "mani": mani, "log": S["log"].slice(max(0, S["log"].size() - 6)),
-		"conflitto": {"nome": Dati.CONFLITTI[S["conflitto"]]["nome"], "img": _f(Dati.file_conflitto(S["conflitto"]))} if S["conflitto"] != "" else {}, "att": null}
+		"conflitto": {"nome": Dati.conflitto(S["conflitto"])["nome"], "img": _f(Dati.file_conflitto(S["conflitto"]))} if S["conflitto"] != "" else {}, "att": null}
 	if att != null:
 		if att["tipo"] == "fine":
 			var cl := []
@@ -919,7 +919,7 @@ func _menu_telefono(att: Dictionary) -> Dictionary:
 				for i in g["mano"].size():
 					var cas := []
 					for c in m.caselle_per_carta(gi, i):
-						var dc: Dictionary = Dati.CASELLE[c]
+						var dc: Dictionary = Dati.casella(c)
 						var costo := m.costo_casella(gi, c)
 						cas.append({"nome": dc["nome"], "ic": dc["ic"], "costo": Motore.testo_costo(costo), "a": {"t": "agente", "carta": i, "casella": c}})
 					r["carte"].append({"nome": Dati.carta(g["mano"][i])["nome"], "img": _f(Dati.file_carta(g["mano"][i])), "caselle": cas})
@@ -941,7 +941,7 @@ func _menu_telefono(att: Dictionary) -> Dictionary:
 			"fine_turno":
 				o["t"] = "Fine del turno"
 			"intrigo":
-				o["t"] = "Gioca " + Dati.INTRIGHI[g["intrighi"][a["i"]]]["nome"]
+				o["t"] = "Gioca " + Dati.intrigo(g["intrighi"][a["i"]])["nome"]
 				o["img"] = _f(Dati.file_intrigo(g["intrighi"][a["i"]]))
 			"compra":
 				o["t"] = "Acquisisci " + Dati.carta(a["id"])["nome"]

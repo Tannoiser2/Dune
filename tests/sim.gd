@@ -16,9 +16,11 @@ func _init() -> void:
 		for p in n:
 			var gioc := []
 			for k in conf[1]:
-				gioc.append({"nome": "G%d" % (k + 1), "leader": Dati.ORDINE_LEADER[(p + k * 3) % 8]})
+				Dati.ix = p % 2 == 1
+				var ld: Array = Dati.ordine_leader()
+				gioc.append({"nome": "G%d" % (k + 1), "leader": ld[(p + k * 3) % ld.size()]})
 			var diff: String = Dati.DIFFICOLTA.keys()[p % 4]
-			var m := Motore.nuova({"modo": conf[0], "giocatori": gioc, "rivali": ["memnon", "rabban"] if p % 2 == 0 else ["leto", "barone"], "difficolta": diff, "seme": 1000 + p * 7 + conf[1]})
+			var m := Motore.nuova({"modo": conf[0], "giocatori": gioc, "rivali": ["memnon", "rabban"] if p % 2 == 0 else (["rhombur", "hundro"] if p % 4 == 1 else ["leto", "barone"]), "difficolta": diff, "seme": 1000 + p * 7 + conf[1], "ix": p % 2 == 1})
 			var rng := RandomNumberGenerator.new()
 			rng.seed = p * 31 + conf[1]
 			var passi := 0
@@ -46,7 +48,14 @@ func _init() -> void:
 				continue
 			# controlli di coerenza
 			for g in m.S["G"]:
-				if g["scorta"] + g["guarn"] + g["conf"] != 12:
+				var su_caselle := 0
+				for c in m.S["cor_luogo"]:
+					if m.S["cor_luogo"][c] == m.S["G"].find(g):
+						su_caselle += 1
+				if g["cor_scorta"] + g["cor_guarn"] + g["cor_conf"] + su_caselle != 2:
+					print("ERRORE corazzate: ", g["nome"], " ", g["cor_scorta"], g["cor_guarn"], g["cor_conf"], su_caselle)
+					errori += 1
+				if g["scorta"] + g["guarn"] + g["conf"] + g["negoziatori"] != 12:
 					print("ERRORE truppe: ", g["nome"], " ", g["scorta"], " ", g["guarn"], " ", g["conf"])
 					errori += 1
 				for r in ["solari", "spezia", "acqua", "pv"]:
@@ -58,7 +67,8 @@ func _init() -> void:
 			var cl := m.classifica()
 			vittorie["umano" if m.S["G"][cl[0]]["tipo"] == "umano" else "rivale"] += 1
 	print("partite finite: %d, round medi: %.1f, vittorie: %s, errori: %d" % [conta, float(somma_round) / max(1, conta), vittorie, errori])
-	assert(Dati.mazzo_intrighi().size() == 40)
-	assert(Dati.mazzo_impero().size() == 68)
+	Dati.ix = true
+	assert(Dati.mazzo_intrighi().size() == 57)
+	assert(Dati.mazzo_impero().size() == 103)
 	print("mazzi: impero %d, intrighi %d, hagal solitario %d, hagal due %d" % [Dati.mazzo_impero().size(), Dati.mazzo_intrighi().size(), Dati.mazzo_hagal(1).size(), Dati.mazzo_hagal(2).size()])
 	quit(1 if errori > 0 else 0)
