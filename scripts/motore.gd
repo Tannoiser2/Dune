@@ -498,9 +498,9 @@ func icone_carta(gi: int, id: String, innestata := false) -> Array:
 		if d["ic_se"][0] == "bg":
 			vale = _in_gioco(gi, "bg", {}) > 0
 		else:
-			vale = S["G"][gi]["conf"] > 0
+			vale = tc(gi) > 0
 			for j in _avversari(gi):
-				if S["G"][j]["conf"] >= S["G"][gi]["conf"]:
+				if tc(j) >= tc(gi):
 					vale = false
 		if vale:
 			ic += d["ic_se"][1]
@@ -613,7 +613,7 @@ func _intrighi_giocabili(gi: int, tipo: String) -> Array:
 			"alleanza":
 				if not ha_alleanza(gi): continue
 			"conf3":
-				if g["conf"] < 3: continue
+				if tc(gi) < 3: continue
 			"mano2":
 				if g["mano"].size() < 2: continue
 			"influenza":
@@ -623,22 +623,22 @@ func _intrighi_giocabili(gi: int, tipo: String) -> Array:
 			"mano1":
 				if tipo == "T" and g["mano"].is_empty(): continue
 			"truppe1":
-				if g["guarn"] + g["conf"] < 1: continue
+				if g["guarn"] + tc(gi) < 1: continue
 			"truppe3":
-				if g["guarn"] + g["conf"] < 3: continue
+				if g["guarn"] + tc(gi) < 3: continue
 			"altro_intrigo":
 				if g["intrighi"].size() < 2: continue
 		if tipo == "C" and _unita_nel_conflitto(gi) == 0:
 			continue
-		if tipo == "C" and d.get("cond_c", "") == "conf1" and g["conf"] < 1:
+		if tipo == "C" and d.get("cond_c", "") == "conf1" and tc(gi) < 1:
 			continue
-		if tipo == "C" and d.get("cond_c", "") == "conf3" and g["conf"] < 3:
+		if tipo == "C" and d.get("cond_c", "") == "conf3" and tc(gi) < 3:
 			continue
-		if tipo == "C" and d.get("cond_c", "") == "truppe2" and g["guarn"] + g["conf"] < 2:
+		if tipo == "C" and d.get("cond_c", "") == "truppe2" and g["guarn"] + tc(gi) < 2:
 			continue
 		if tipo == "C" and d.has("costo_c") and not _puo_pagare(gi, d["costo_c"]):
 			continue
-		if tipo == "C" and d.get("cond_c", "") == "conf2" and g["conf"] < 2:
+		if tipo == "C" and d.get("cond_c", "") == "conf2" and tc(gi) < 2:
 			continue
 		if tipo == "C" and g["intrighi"][i] == "contrattacco":
 			var altri := false
@@ -703,7 +703,12 @@ func azioni() -> Array:
 				a.append({"t": "tech", "id": id})
 			if puo_reclutare_comandante(gi):
 				a.append({"t": "sardaukar"})
-			if S["stadio"] == "inizio":
+			if S["stadio"] == "inizio" and str(g.get("usurpata", "")) != "":
+				for z in _coppie_usurpa(gi):
+					a.append(z)
+				if a.is_empty() or not a.any(func(z): return z["t"] == "agente"):
+					a.append({"t": "rivela"})
+			elif S["stadio"] == "inizio":
 				for m in g["mano"].size():
 					if Dati.carta(g["mano"][m]).get("litania", false):
 						a.append({"t": "litania", "carta": m})
@@ -718,7 +723,8 @@ func azioni() -> Array:
 					a.append({"t": "atomiche"})
 				if puo_usurpare(gi):
 					for uf in S["fila"].size():
-						a.append({"t": "usurpa", "fila": uf})
+						if usurpa_ok(gi, uf):
+							a.append({"t": "usurpa", "fila": uf})
 				a.append({"t": "rivela"})
 				if g["puo_passare"]:
 					a.append({"t": "passa"})
@@ -786,9 +792,11 @@ func fai(a: Dictionary) -> bool:
 			elif t == "agente" and S["stadio"] == "inizio":
 				if not a["casella"] in caselle_per_carta(gi, int(a["carta"]), int(a.get("innesto", -1))):
 					return false
+				if str(g.get("usurpata", "")) != "" and not _e_coppia_usurpa(gi, int(a["carta"]), int(a.get("innesto", -1))):
+					return false
 				S["attesa"] = null
 				_azione_agente(gi, int(a["carta"]), a["casella"], int(a.get("innesto", -1)))
-			elif t == "atomiche" and S["stadio"] == "inizio" and S["imm"] and g["atomiche"]:
+			elif t == "atomiche" and S["stadio"] == "inizio" and S["imm"] and g["atomiche"] and str(g.get("usurpata", "")) == "":
 				S["attesa"] = null
 				g["atomiche"] = false
 				_log("%s usa le Atomiche di Famiglia: la Fila dell'Impero viene sostituita." % g["nome"])
@@ -804,11 +812,20 @@ func fai(a: Dictionary) -> bool:
 					S["fila"].insert(int(a["fila"]), S["impero"].pop_back())
 				g["mano"].append(presa)
 				g["usurpata"] = presa
+				if _coppie_usurpa(gi).is_empty():
+					# nessuna casella raggiungibile: la carta torna nella Fila e Usurpare resta in mano
+					g["mano"].erase(presa)
+					g["usurpata"] = ""
+					if S["fila"].size() > int(a["fila"]):
+						S["impero"].append(S["fila"][int(a["fila"])])
+						S["fila"][int(a["fila"])] = presa
+					S["attesa"] = {"tipo": "turno", "g": gi}
+					return false
 				_log("%s usa Usurpare su %s: va giocata insieme a Usurpare e a fine turno viene eliminata." % [g["nome"], Dati.carta(presa)["nome"]])
-			elif t == "rivela" and S["stadio"] == "inizio":
+			elif t == "rivela" and S["stadio"] == "inizio" and (str(g.get("usurpata", "")) == "" or _coppie_usurpa(gi).is_empty()):
 				S["attesa"] = null
 				_azione_rivela(gi)
-			elif t == "passa" and S["stadio"] == "inizio" and g["puo_passare"]:
+			elif t == "passa" and S["stadio"] == "inizio" and g["puo_passare"] and str(g.get("usurpata", "")) == "":
 				S["attesa"] = null
 				g["puo_passare"] = false
 				_log("%s passa il turno (Sospensione Bindu)." % g["nome"])
@@ -982,6 +999,36 @@ func _bonus_controllo(c: String) -> void:
 		var b: Array = Dati.casella(c)["ctrl"]
 		S["G"][p][b[0]] += b[1]
 		_log("%s controlla %s: %d %s." % [S["G"][p]["nome"], Dati.casella(c)["nome"], b[1], b[0]])
+
+## Con una carta usurpata in mano l'unico Agente possibile è Usurpare innestata su di essa
+func _e_coppia_usurpa(gi: int, i: int, j: int) -> bool:
+	var g: Dictionary = S["G"][gi]
+	if i < 0 or j < 0 or i >= g["mano"].size() or j >= g["mano"].size():
+		return false
+	var due := [g["mano"][i], g["mano"][j]]
+	return "usurpare" in due and g["usurpata"] in due and (due[0] != due[1] or g["mano"].count("usurpare") > 1)
+
+## Si può usurpare la carta k della Fila solo se poi Usurpare innestata su di essa raggiunge almeno una casella
+func usurpa_ok(gi: int, k: int) -> bool:
+	var g: Dictionary = S["G"][gi]
+	if k < 0 or k >= S["fila"].size():
+		return false
+	g["mano"].append(S["fila"][k])
+	g["usurpata"] = S["fila"][k]
+	var ok := not _coppie_usurpa(gi).is_empty()
+	g["mano"].pop_back()
+	g["usurpata"] = ""
+	return ok
+
+func _coppie_usurpa(gi: int) -> Array:
+	var g: Dictionary = S["G"][gi]
+	var a := []
+	for m in g["mano"].size():
+		for m2 in range(m + 1, g["mano"].size()):
+			if _e_coppia_usurpa(gi, m, m2):
+				for c in caselle_per_carta(gi, m, m2):
+					a.append({"t": "agente", "carta": m, "casella": c, "innesto": m2})
+	return a
 
 ## Usurpare (Immortalità): si può innestare su una carta della Fila dell'Impero senza acquisirla
 func puo_usurpare(gi: int) -> bool:
@@ -1237,7 +1284,7 @@ func _esegui(gi: int, f: Array, ctx: Dictionary) -> void:
 				op.append({"t": _maiuscola(testo_fx(f[k])), "fx": f[k]})
 			_chiedi(gi, "scegli2", ("%s: scegli tu 2 effetti (primo)" % g["nome"]) if rivale else "Scegli 2 effetti (primo)", op, {"ctx": ctx, "resto": 1})
 		"ritira":
-			var n: int = min(f[1], g["conf"])
+			var n: int = min(f[1], tc(gi))
 			if not rivale and n > 0:
 				_chiedi(gi, "ritira", "Quante truppe ritiri dal Conflitto?", _numeri(0, n))
 		"schiera_g", "schiera_n":
@@ -1485,7 +1532,7 @@ func _speciale(gi: int, f: Array, ctx: Dictionary) -> void:
 		"doppio_gioco":
 			var op := []
 			for j in _avversari(gi):
-				if S["G"][j]["conf"] > 0:
+				if tc(j) > 0:
 					op.append({"t": S["G"][j]["nome"], "j": j})
 			if op.is_empty():
 				_doppio(gi, -1)
@@ -1509,9 +1556,8 @@ func _speciale(gi: int, f: Array, ctx: Dictionary) -> void:
 			if S["fase"] == "agenti" and S["stadio"] == "compra" and S["turno"] == gi:
 				_spingi(gi, [["schiera_g", 3]], ctx)
 		"incidente":
-			if g["conf"] >= 3:
-				g["conf"] -= 3
-				g["scorta"] += 3
+			if tc(gi) >= 3:
+				_togli_conf(gi, 3, "scorta")
 				_spingi(gi, [["pv", 1]], ctx)
 		"mentat_premio":
 			g["mentat_prossimo"] = true
@@ -1561,9 +1607,7 @@ func _conta_smf(gi: int) -> int:
 func _doppio(gi: int, j: int) -> void:
 	var g: Dictionary = S["G"][gi]
 	if j >= 0:
-		S["G"][j]["conf"] -= 1
-		S["G"][j]["scorta"] += 1
-		_log("%s perde 1 truppa nel Conflitto." % S["G"][j]["nome"])
+		_togli_conf(j, 1, "scorta")
 	if g["scorta"] > 0:
 		g["scorta"] -= 1
 		g["conf"] += 1
@@ -1611,10 +1655,7 @@ func _risposta(att: Dictionary, i: int) -> void:
 				op.remove_at(i)
 				_chiedi(gi, "scegli2", "Scegli 2 effetti (secondo)", op, {"ctx": d["ctx"], "resto": 0})
 		"ritira":
-			g["conf"] -= o["n"]
-			g["guarn"] += o["n"]
-			if o["n"] > 0:
-				_log("%s ritira %d truppe." % [g["nome"], o["n"]])
+			_togli_conf(gi, o["n"], "guarn")
 		"schiera":
 			if d.get("lim", false):
 				g["dep"] = int(g.get("dep", 0)) + max(0, int(o["n"]) - int(g["recl"]))
@@ -1693,9 +1734,7 @@ func _risposta(att: Dictionary, i: int) -> void:
 			if o["v"] == "carta":
 				_spingi(gi, [["_x", "scarta", 1]], {})
 			else:
-				g["conf"] -= 1
-				g["scorta"] += 1
-				_log("%s perde 1 truppa schierata." % g["nome"])
+				_togli_conf(gi, 1, "scorta")
 		"vittoria":
 			if i == 0:
 				var k: int = g["intrighi"].find(d["id"])
@@ -1712,6 +1751,8 @@ func _risposta(att: Dictionary, i: int) -> void:
 func _flusso(gi: int, f: Array, ctx: Dictionary) -> void:
 	var g: Dictionary = S["G"][gi]
 	match f[1]:
+		"togli_conf":
+			_chiedi(gi, "togli_conf", "Quali unità ritiri dal Conflitto?" if f[2] == "guarn" else "Quali unità perdi nel Conflitto?", f[3], {"dove": f[2]})
 		"barone":
 			var op := []
 			for fz in Dati.FAZIONI:
@@ -1757,16 +1798,14 @@ func _flusso(gi: int, f: Array, ctx: Dictionary) -> void:
 				var op := []
 				if not g["mano"].is_empty():
 					op.append({"t": "Scarto 1 carta", "v": "carta"})
-				if g["conf"] > 0:
+				if tc(gi) > 0:
 					op.append({"t": "Perdo 1 truppa schierata", "v": "truppa"})
 				if op.size() == 1:
 					_risposta({"per": gi, "k": "verifica", "op": op, "dati": {}}, 0)
 				elif op.size() > 1:
 					_chiedi(gi, "verifica", "Verifica di Umanità: %s sceglie" % g["nome"], op)
-			elif g["conf"] > 0:
-				g["conf"] -= 1
-				g["scorta"] += 1
-				_log("%s perde 1 truppa schierata." % g["nome"])
+			elif tc(gi) > 0:
+				_togli_conf(gi, 1, "scorta")
 		"rivale_spende":
 			_rivale_spende(gi)
 		"rivale_fine":
@@ -1793,6 +1832,7 @@ func _flusso(gi: int, f: Array, ctx: Dictionary) -> void:
 					_spingi(j, [["esemplare", 2], ["_x", "cellule_compra"]], {})
 				S["G"][j]["scorta"] += S["G"][j]["conf"]
 				S["G"][j]["conf"] = 0
+				S["G"][j]["chani_prec"] = 0
 				S["G"][j]["spade"] = 0
 				if S["G"][j]["tipo"] == "umano":
 					S["G"][j]["sard_scorta"] += S["G"][j]["sard_conf"]
@@ -2211,18 +2251,7 @@ func id_speciale(id: String) -> String:
 
 ## Ritira n unità dal Conflitto: prima le truppe, poi i Comandanti Sardaukar, poi le corazzate
 func _ritira_unita(gi: int, n: int) -> void:
-	var g: Dictionary = S["G"][gi]
-	var t: int = min(n, int(g["conf"]))
-	g["conf"] -= t
-	g["guarn"] += t
-	n -= t
-	t = min(n, int(g["sard_conf"]))
-	g["sard_conf"] -= t
-	g["sard_guarn"] += t
-	n -= t
-	t = min(n, int(g["cor_conf"]))
-	g["cor_conf"] -= t
-	g["cor_guarn"] += t
+	_togli_conf(gi, n, "guarn", true)
 
 func _unita_nel_conflitto(gi: int) -> int:
 	var g: Dictionary = S["G"][gi]
@@ -2415,6 +2444,8 @@ func _risposta_ix(att: Dictionary, i: int) -> void:
 	var o: Dictionary = att["op"][i]
 	var d: Dictionary = att.get("dati", {})
 	match att["k"]:
+		"togli_conf":
+			_applica_togli(gi, o["combo"], d["dove"])
 		"spie_soniche":
 			if o.has("i"):
 				S["intrighi"].push_front(g["intrighi"][o["i"]])
@@ -2629,12 +2660,8 @@ func _speciale_ix(gi: int, f: Array, ctx: Dictionary) -> void:
 				_spingi(gi, [["corazzata"]], ctx)
 		"pugno_ferro":
 			var c: String = g["ultima_casella"]
-			if c != "" and Dati.casella(c)["ic"] in Dati.FAZIONI and g["guarn"] + g["conf"] > 0:
-				if g["guarn"] > 0:
-					g["guarn"] -= 1
-				else:
-					g["conf"] -= 1
-				g["scorta"] += 1
+			if c != "" and Dati.casella(c)["ic"] in Dati.FAZIONI and g["guarn"] + tc(gi) > 0:
+				_perdi_truppe(gi, 1)
 				_influenza(gi, Dati.casella(c)["ic"], 1)
 		"quid_pro_quo":
 			for fz in Dati.FAZIONI:
@@ -2842,7 +2869,7 @@ func _speciale_imm(gi: int, f: Array, ctx: Dictionary) -> void:
 			if altra != "":
 				_spingi(gi, [["solari", Dati.carta(altra).get("ic", []).size()]], ctx)
 		"piter_geniale":
-			if umano and g["guarn"] + g["conf"] > 0:
+			if umano and g["guarn"] + tc(gi) > 0:
 				_chiedi(gi, "piter", "Perdere 1 truppa per pescare 2 carte e fare 1 Ricerca?", [{"t": "Sì"}, {"t": "No"}])
 		"svolta":
 			if umano:
@@ -2888,7 +2915,7 @@ func _speciale_imm(gi: int, f: Array, ctx: Dictionary) -> void:
 				var op := [{"t": "Niente"}]
 				if g["guarn"] > 0:
 					op.append({"t": "Schiera 1 truppa", "v": "schiera"})
-				if g["conf"] > 0:
+				if tc(gi) > 0:
 					op.append({"t": "Ritira 1 truppa", "v": "ritira"})
 				if op.size() > 1:
 					_chiedi(gi, "mapes", "Shadout Mapes", op)
@@ -2915,9 +2942,8 @@ func _speciale_imm(gi: int, f: Array, ctx: Dictionary) -> void:
 			if g["consiglio"] and g["gen"] >= 2:
 				_spingi(gi, [["pv", 1]], ctx)
 		"posizionamento":
-			if g["conf"] >= 2:
-				g["conf"] -= 2
-				g["guarn"] += 2
+			if tc(gi) >= 2:
+				_togli_conf(gi, 2, "guarn")
 				_spingi(gi, [["solari", 3]], ctx)
 		"studiare_melange":
 			if g["spezia"] >= 3 and g["gen"] >= 2:
@@ -2928,9 +2954,8 @@ func _speciale_imm(gi: int, f: Array, ctx: Dictionary) -> void:
 			else:
 				_spingi(gi, [["schiera_g", 2]], ctx)
 		"sacrificio":
-			if g["conf"] >= 2:
-				g["conf"] -= 2
-				g["scorta"] += 2
+			if tc(gi) >= 2:
+				_togli_conf(gi, 2, "scorta")
 				_spingi(gi, [["tleilaxu"], ["esemplare", 2]], ctx)
 		"raccolta_cellule":
 			g["raccolta_cellule"] = true
@@ -2959,11 +2984,7 @@ func _risposta_imm(att: Dictionary, i: int) -> void:
 				_spingi(gi, d["fx"], d["ctx"])
 		"piter":
 			if i == 0:
-				if g["guarn"] > 0:
-					g["guarn"] -= 1
-				else:
-					g["conf"] -= 1
-				g["scorta"] += 1
+				_perdi_truppe(gi, 1)
 				_spingi(gi, [["pesca", 2], ["ricerca"]], {})
 		"svolta":
 			if i == 0 and d["carta"] in g["giocate"]:
@@ -2987,8 +3008,7 @@ func _risposta_imm(att: Dictionary, i: int) -> void:
 			if o.get("v", "") == "schiera":
 				_schiera(gi, 1)
 			elif o.get("v", "") == "ritira":
-				g["conf"] -= 1
-				g["guarn"] += 1
+				_togli_conf(gi, 1, "guarn")
 		"kit":
 			if i == 0 and d["id"] in g["giocate"]:
 				g["giocate"].erase(d["id"])
@@ -3082,12 +3102,78 @@ func _presa_spezia(gi: int, n: int) -> void:
 		_log("%s: fame di spezia, pesca 1 carta." % g["nome"])
 		_pesca(gi, 1)
 
+## Truppe nel Conflitto: per il regolamento di Bloodlines i Comandanti Sardaukar sono truppe
+func tc(gi: int) -> int:
+	return int(S["G"][gi]["conf"]) + int(S["G"][gi].get("sard_conf", 0))
+
+## Toglie n truppe dal Conflitto ("guarn" = ritirata, "scorta" = perdita); con cor anche le corazzate.
+## Se ha unità di tipi diversi il giocatore sceglie quali; i Rivali tolgono prima le truppe normali.
+func _togli_conf(gi: int, n: int, dove: String, cor := false) -> void:
+	var g: Dictionary = S["G"][gi]
+	var chiavi := ["conf", "sard_conf", "cor_conf"] if cor else ["conf", "sard_conf"]
+	var tipi := []
+	var tot := 0
+	for k in chiavi:
+		if int(g.get(k, 0)) > 0:
+			tipi.append(k)
+			tot += int(g[k])
+	n = min(n, tot)
+	if n <= 0:
+		return
+	if g["tipo"] == "umano" and tipi.size() > 1:
+		var op := []
+		for combo in _combinazioni(g, n, tipi):
+			op.append({"t": _testo_combo(combo), "combo": combo})
+		if op.size() > 1:
+			_spingi(gi, [["_x", "togli_conf", dove, op]], {})
+			return
+	var combo := {}
+	var resto := n
+	for k in chiavi:
+		var t: int = min(resto, int(g.get(k, 0)))
+		combo[k] = t
+		resto -= t
+	_applica_togli(gi, combo, dove)
+
+func _combinazioni(g: Dictionary, n: int, tipi: Array) -> Array:
+	var out := []
+	var a: int = int(g[tipi[0]])
+	var b: int = int(g[tipi[1]])
+	var c: int = int(g[tipi[2]]) if tipi.size() > 2 else 0
+	for i in range(min(a, n), -1, -1):
+		for j in range(min(b, n - i), -1, -1):
+			var k: int = n - i - j
+			if k > c or (tipi.size() < 3 and k > 0):
+				continue
+			var d := {tipi[0]: i, tipi[1]: j}
+			if tipi.size() > 2:
+				d[tipi[2]] = k
+			out.append(d)
+	return out.slice(0, 12)
+
+func _testo_combo(combo: Dictionary) -> String:
+	var p := []
+	var nomi := {"conf": ["truppa", "truppe"], "sard_conf": ["Comandante Sardaukar", "Comandanti Sardaukar"], "cor_conf": ["corazzata", "corazzate"]}
+	for k in ["conf", "sard_conf", "cor_conf"]:
+		if int(combo.get(k, 0)) > 0:
+			p.append("%d %s" % [combo[k], nomi[k][0] if combo[k] == 1 else nomi[k][1]])
+	return " e ".join(p)
+
+func _applica_togli(gi: int, combo: Dictionary, dove: String) -> void:
+	var g: Dictionary = S["G"][gi]
+	var verso := {"conf": "guarn" if dove == "guarn" else "scorta", "sard_conf": "sard_guarn" if dove == "guarn" else "sard_scorta", "cor_conf": "cor_guarn" if dove == "guarn" else "cor_scorta"}
+	for k in combo:
+		var t: int = min(int(combo[k]), int(g.get(k, 0)))
+		g[k] -= t
+		g[verso[k]] += t
+	_log("%s %s %s." % [g["nome"], "ritira" if dove == "guarn" else "perde", _testo_combo(combo)])
+
 func _tattiche_chani() -> void:
 	for g in S["G"]:
 		if g["leader"] != "chani_bl" or g["tipo"] != "umano":
 			continue
-		var cala: int = g["chani_prec"] - g["conf"]
-		g["chani_prec"] = g["conf"]
+		var cala: int = g["chani_prec"] - (g["conf"] + g["sard_conf"])
+		g["chani_prec"] = g["conf"] + g["sard_conf"]
 		for k in max(0, cala):
 			g["tattica"] += 1
 			if g["tattica"] == 3:
@@ -3099,12 +3185,14 @@ func _tattiche_chani() -> void:
 				_log("%s: Tattiche, 1 acqua. Il tracciato ricomincia." % g["nome"])
 				break
 
+## Perdere truppe senza dire da dove: prima dalla guarnigione, poi dal Conflitto
 func _perdi_truppe(gi: int, n: int) -> void:
 	var g: Dictionary = S["G"][gi]
 	var t: int = min(n, g["guarn"])
 	g["guarn"] -= t
-	g["conf"] -= n - t
-	g["scorta"] += n
+	g["scorta"] += t
+	if n - t > 0:
+		_togli_conf(gi, n - t, "scorta")
 
 func _flusso_bl(gi: int, f: Array, ctx: Dictionary) -> void:
 	var g: Dictionary = S["G"][gi]
@@ -3157,7 +3245,7 @@ func _speciale_bl(gi: int, f: Array, ctx: Dictionary) -> void:
 		"ritira_nemico":
 			var op := []
 			for j in _avversari(gi):
-				if S["G"][j]["conf"] > 0:
+				if tc(j) > 0:
 					op.append({"t": S["G"][j]["nome"], "j": j})
 			if umano and not op.is_empty():
 				_chiedi(gi, "rit_nemico", "Tattiche di Disturbo: chi deve ritirare una truppa?", op)
@@ -3165,7 +3253,7 @@ func _speciale_bl(gi: int, f: Array, ctx: Dictionary) -> void:
 			if umano and g["guarn"] + g["sard_guarn"] > 0:
 				_chiedi(gi, "elim_comb", "Eliminare Tattiche di Disturbo per schierare fino a 2 truppe dalla guarnigione?", [{"t": "Sì"}, {"t": "No"}], {"carta": ctx.get("carta", "")})
 		"ritira2_pers":
-			if umano and g["conf"] >= 2:
+			if umano and tc(gi) >= 2:
 				_chiedi(gi, "rit2", "Ritirare 2 truppe per altre 2 persuasione?", [{"t": "Sì"}, {"t": "No"}])
 		"elimina_rivelata":
 			var id: String = ctx.get("carta", "")
@@ -3199,7 +3287,7 @@ func _speciale_bl(gi: int, f: Array, ctx: Dictionary) -> void:
 			g["shigawire"] = true
 		"forti":
 			var op := [{"t": "3 spade", "v": "spade"}]
-			if g["conf"] > 0:
+			if tc(gi) > 0:
 				op.append({"t": "Ritira una truppa per eliminare 1 carta", "v": "ritira"})
 			if op.size() == 1:
 				g["spade"] += 3
@@ -3212,9 +3300,8 @@ func _speciale_bl(gi: int, f: Array, ctx: Dictionary) -> void:
 					n += 1
 			g["spade"] += n
 		"accordo_ritirata":
-			if g["conf"] >= 3:
-				g["conf"] -= 3
-				g["guarn"] += 3
+			if tc(gi) >= 3:
+				_togli_conf(gi, 3, "guarn")
 				_spingi(gi, [["infl", "scelta"]], ctx)
 		"guardia_onore":
 			g["sconto_sard"] = 1
@@ -3253,12 +3340,11 @@ func _speciale_bl(gi: int, f: Array, ctx: Dictionary) -> void:
 		"pieno_risorse":
 			g["risorse"] = true
 		"perdi_conf":
-			if g["conf"] >= f[2]:
-				g["conf"] -= f[2]
-				g["scorta"] += f[2]
+			if tc(gi) >= f[2]:
+				_togli_conf(gi, f[2], "scorta")
 				_spingi(gi, f[3], ctx)
 		"perdi_truppe":
-			if g["guarn"] + g["conf"] >= f[2]:
+			if g["guarn"] + tc(gi) >= f[2]:
 				_perdi_truppe(gi, f[2])
 				_spingi(gi, f[3], ctx)
 		"calcolatore":
@@ -3333,7 +3419,7 @@ func _speciale_bl(gi: int, f: Array, ctx: Dictionary) -> void:
 				_chiedi(gi, "mischia", "Nella mischia: schierare l'Agente nel Conflitto (forza %d, non si può ritirare)?" % (3 if g["maestro"] else 2), [{"t": "Sì"}, {"t": "No"}], {"c": c})
 		"manovra_fedaykin":
 			var op := [{"t": "Niente"}]
-			for n in range(1, g["conf"] + 1):
+			for n in range(1, tc(gi) + 1):
 				op.append({"t": "Ritira %d truppe" % n if n > 1 else "Ritira 1 truppa", "n": n})
 			if g["infl"]["fremen"] >= 2 and g["acqua"] >= 1:
 				op.append({"t": "Paga 1 acqua: pesca 2 carte", "v": "acqua"})
@@ -3378,9 +3464,8 @@ func _risposta_bl(att: Dictionary, i: int) -> void:
 			if o["n"] > 0:
 				_log("%s schiera %d Comandanti Sardaukar nel Conflitto." % [g["nome"], o["n"]])
 		"rit_nemico":
-			S["G"][o["j"]]["conf"] -= 1
-			S["G"][o["j"]]["guarn"] += 1
 			_log("%s deve ritirare una truppa." % S["G"][o["j"]]["nome"])
+			_togli_conf(o["j"], 1, "guarn")
 		"elim_comb":
 			if i == 0 and d["carta"] in g["rivelate"]:
 				g["rivelate"].erase(d["carta"])
@@ -3388,8 +3473,7 @@ func _risposta_bl(att: Dictionary, i: int) -> void:
 				_eliminata(gi, d["carta"])
 		"rit2":
 			if i == 0:
-				g["conf"] -= 2
-				g["guarn"] += 2
+				_togli_conf(gi, 2, "guarn")
 				g["pers"] += 2
 		"miracolo":
 			if o.has("id") and d["carta"] in g["rivelate"]:
@@ -3411,8 +3495,7 @@ func _risposta_bl(att: Dictionary, i: int) -> void:
 				"spade":
 					g["spade"] += 3
 				"ritira":
-					g["conf"] -= 1
-					g["guarn"] += 1
+					_togli_conf(gi, 1, "guarn")
 					_spingi(gi, [["elimina"]], {})
 				"pesca":
 					_pesca(gi, 1)
@@ -3482,9 +3565,7 @@ func _risposta_bl(att: Dictionary, i: int) -> void:
 				_log("%s entra nella mischia con il suo Agente." % g["nome"])
 		"fedaykin":
 			if o.has("n"):
-				g["conf"] -= o["n"]
-				g["guarn"] += o["n"]
-				_log("%s ritira %d truppe." % [g["nome"], o["n"]])
+				_togli_conf(gi, o["n"], "guarn")
 			elif o.get("v", "") == "acqua":
 				g["acqua"] -= 1
 				_pesca(gi, 2)

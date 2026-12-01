@@ -789,18 +789,22 @@ func _disegna_mano() -> void:
 			"turno":
 				if S["stadio"] == "inizio":
 					msg = "%s: gioca una carta e scegli una casella, oppure rivela la mano. Agenti liberi: %d." % [g["nome"], g["agenti"]]
+					var usurpata: String = str(g.get("usurpata", ""))
+					if usurpata != "" and carta_scelta < 0:
+						msg = "Usurpare: tocca Usurpare e poi %s per inviare l'Agente con le due carte insieme." % Dati.carta(usurpata)["nome"]
 					if carta_scelta >= 0:
 						msg = "Scegli una casella evidenziata sul tabellone per %s." % Dati.carta(g["mano"][carta_scelta])["nome"]
 						if carta_innesto >= 0:
 							msg = "Innesto di %s e %s: scegli una casella evidenziata." % [Dati.carta(g["mano"][carta_scelta])["nome"], Dati.carta(g["mano"][carta_innesto])["nome"]]
 						elif Dati.carta(g["mano"][carta_scelta]).get("innesto", false):
 							msg = "%s ha l'Innesto: tocca una seconda carta da giocare insieme." % Dati.carta(g["mano"][carta_scelta])["nome"]
-					if S["imm"] and g["atomiche"]:
+					if S["imm"] and g["atomiche"] and usurpata == "":
 						box_azioni.add_child(UI.bottone("Atomiche\ndi Famiglia", func(): _finestra("Usare le Atomiche di Famiglia?", "Una sola volta per partita: tutte le carte della Fila dell'Impero vengono sostituite.", [["Sì, le uso", func(): _fai({"t": "atomiche"})], ["No", func(): UI.svuota(strato_dialogo)]]), 150, 17, UI.SABBIA))
 					if m.puo_usurpare(vista):
 						box_azioni.add_child(UI.bottone("Usurpare", func(): _finestra_usurpa(), 130, 17, UI.SABBIA))
-					box_azioni.add_child(UI.bottone("Rivela\nla mano", func(): _conferma_rivela(), 170, 22))
-					if g["puo_passare"]:
+					if usurpata == "" or not m.azioni().any(func(z): return z["t"] == "agente"):
+						box_azioni.add_child(UI.bottone("Rivela\nla mano", func(): _conferma_rivela(), 170, 22))
+					if g["puo_passare"] and usurpata == "":
 						box_azioni.add_child(UI.bottone("Passa", func(): _fai({"t": "passa"}), 130, 22, UI.SABBIA))
 				else:
 					msg = "%s: puoi giocare un Intrigo Trama oppure chiudere il turno." % g["nome"]
@@ -1290,6 +1294,8 @@ func _finestra_usurpa() -> void:
 	var b := []
 	for i in S["fila"].size():
 		var k: int = i
+		if not m.usurpa_ok(vista, k):
+			continue
 		b.append([Dati.carta(S["fila"][i])["nome"], func(): _fai({"t": "usurpa", "fila": k})])
 	b.append(["Annulla", func(): UI.svuota(strato_dialogo)])
 	_finestra("Usurpare", "Scegli la carta della Fila dell'Impero: la prendi in mano senza acquisirla, la giochi insieme a Usurpare e a fine turno viene eliminata.", b)
