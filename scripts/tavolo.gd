@@ -308,6 +308,54 @@ func _cubo(pos: Vector3, col: Color, lato := 0.26) -> void:
 	m.position = pos + Vector3(0, lato * 0.5, 0)
 	pezzi.add_child(m)
 
+## Stendardo del controllo: basamento, asta di bronzo con traversa e gonfalone a coda di rondine nel colore del giocatore
+func _stendardo(base: Vector3, c: Color) -> void:
+	var bronzo := Color(0.55, 0.42, 0.22)
+	_disco(base, bronzo.darkened(0.45), 0.350, 0.088)
+	_disco(base + Vector3(0, 0.088, 0), bronzo.darkened(0.3), 0.228, 0.088)
+	_disco(base + Vector3(0, 0.175, 0), bronzo, 0.052, 1.838)
+	# traversa e puntale
+	var tr := MeshInstance3D.new()
+	var tc := CylinderMesh.new()
+	tc.top_radius = 0.038
+	tc.bottom_radius = 0.038
+	tc.height = 0.875
+	tr.mesh = tc
+	tr.material_override = _mat(bronzo, 0.4)
+	tr.rotation_degrees = Vector3(0, 0, 90)
+	tr.position = base + Vector3(0, 1.890, 0)
+	pezzi.add_child(tr)
+	var pu := MeshInstance3D.new()
+	var ps := SphereMesh.new()
+	ps.radius = 0.096
+	ps.height = 0.193
+	pu.mesh = ps
+	pu.material_override = _mat(bronzo.lightened(0.25), 0.3)
+	pu.position = base + Vector3(0, 2.100, 0)
+	pezzi.add_child(pu)
+	# drappo e fregio, appena davanti all'asta
+	for strato in 2:
+		var w := 0.385 if strato == 0 else 0.175
+		var alto := 1.085 if strato == 0 else 0.350
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var punti: Array
+		if strato == 0:
+			punti = [Vector3(-w, 0, 0), Vector3(w, 0, 0), Vector3(w, -alto, 0), Vector3(0, -alto + 0.245, 0), Vector3(-w, -alto, 0)]
+		else:
+			punti = [Vector3(0, 0, 0), Vector3(w, -alto * 0.5, 0), Vector3(0, -alto, 0), Vector3(-w, -alto * 0.5, 0)]
+		for k in range(1, punti.size() - 1):
+			for q in [punti[0], punti[k], punti[k + 1]]:
+				st.set_normal(Vector3(0, 0, 1))
+				st.add_vertex(q)
+		var dr := MeshInstance3D.new()
+		dr.mesh = st.commit()
+		var mt := _mat(c if strato == 0 else c.darkened(0.45), 0.7)
+		mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+		dr.material_override = mt
+		dr.position = base + Vector3(0, 1.855 if strato == 0 else 1.610, 0.061 + strato * 0.018)
+		pezzi.add_child(dr)
+
 ## Truppa: miniatura del soldato nel colore del giocatore, ferma sul tavolo
 func _soldato(pos: Vector3, col: Color) -> void:
 	var m := MeshInstance3D.new()
@@ -411,15 +459,7 @@ func aggiorna(stato: Dictionary) -> void:
 	for c in S["controllo"]:
 		var p: int = S["controllo"][c]
 		if p != -1:
-			var base := p3(Dati.POS_BANDIERA[c])
-			var asta := _disco(base, Color(0.2, 0.2, 0.2), 0.035, 0.9)
-			var m := MeshInstance3D.new()
-			var b := BoxMesh.new()
-			b.size = Vector3(0.5, 0.32, 0.03)
-			m.mesh = b
-			m.material_override = _mat(col[p], 0.6)
-			m.position = base + Vector3(0.27, 0.72, 0)
-			pezzi.add_child(m)
+			_stendardo(p3(Dati.POS_BANDIERA[c]), col[p])
 	# influenza, Punti Vittoria, guarnigioni e truppe nel Conflitto
 	for gi in G.size():
 		var g: Dictionary = G[gi]

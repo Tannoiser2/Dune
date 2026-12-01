@@ -123,8 +123,14 @@ func _giro() -> void:
 		gg["conf"] = 3
 		gg["maestro"] = true
 		gg["agenti"] = 1
+	for cc in m.S["controllo"]:
+		m.S["controllo"][cc] = 0 if cc == "arrakeen" else 1
 	main._ridisegna()
 	var vecchio: Vector3 = main.tavolo.centro
+	main.tavolo.centro = Tavolo.p3(Dati.POS_BANDIERA["arrakeen"])
+	main.tavolo.dist = 9.0
+	main.tavolo._camera()
+	await scatta("q_stendardi")
 	main.tavolo.centro = Tavolo.p3(Dati.POS_CONFLITTO)
 	main.tavolo.dist = 8.5
 	main.tavolo._camera()
