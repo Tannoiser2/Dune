@@ -138,9 +138,26 @@ func _giro() -> void:
 	main.tavolo.centro = vecchio
 	main.tavolo.dist = 31.0
 	main.tavolo._camera()
-	main._avvia({"modo": "solitario", "giocatori": [{"nome": "Tu", "leader": "duncan"}], "rivali": ["piter_bl", "tuek"], "difficolta": "mercenario", "seme": 52, "bl": true})
+	# Modulo Tecnologia di Bloodlines senza Ix, con Kota Odax
+	main._avvia({"modo": "solitario", "giocatori": [{"nome": "Tu", "leader": "kota"}], "rivali": ["piter_bl", "tuek"], "difficolta": "mercenario", "seme": 52, "bl": true, "blt": true})
+	m = main.m
+	for k in 600:
+		if m.S["attesa"] == null or m.S["attesa"]["tipo"] == "fine" or m.S["round"] >= 4:
+			break
+		var az3 = m.azioni()
+		m.fai(az3[rng.randi() % az3.size()])
+	if m.S["G"][0]["tech"].is_empty():
+		m.S["G"][0]["tech"] = ["servoricevitori", "globi_luminosi", "navette_sbarco"]
 	main._dopo_mossa()
-	await scatta("l_bl_solo")
+	await scatta("l_bl_tecnologia")
+	main._finestra_tech()
+	await scatta("l2_tech_finestra")
+	UI.svuota(main.strato_dialogo)
+	main.scelte["bl"] = true
+	main.scelte["blt"] = true
+	main.scelte["ix"] = false
+	main._menu_solitario()
+	await scatta("l3_menu_tecnologia")
 	m = main.m
 	for k in 8000:
 		if m.S["attesa"] == null or m.S["attesa"]["tipo"] == "fine":

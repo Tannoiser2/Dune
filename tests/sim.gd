@@ -13,6 +13,7 @@ func _init() -> void:
 	var conta := 0
 	var usati := {}
 	var comandanti := 0
+	var tessere := 0
 	print("via")
 	for conf in [["solitario", 1], ["locale", 2], ["locale", 3], ["locale", 4]]:
 		for p in n:
@@ -21,10 +22,11 @@ func _init() -> void:
 				Dati.ix = p % 2 == 1
 				Dati.imm = p % 3 != 0
 				Dati.bl = p % 4 >= 2
+				Dati.blt = Dati.bl and p % 8 != 3
 				var ld: Array = Dati.ordine_leader()
 				gioc.append({"nome": "G%d" % (k + 1), "leader": ld[(p + k * 3) % ld.size()]})
 			var diff: String = Dati.DIFFICOLTA.keys()[p % 4]
-			var m := Motore.nuova({"modo": conf[0], "giocatori": gioc, "rivali": ["memnon", "rabban"] if p % 2 == 0 else (["rhombur", "hundro"] if p % 4 == 1 else (["piter_bl", "tuek"] if p % 4 == 3 else ["leto", "barone"])), "difficolta": diff, "seme": 1000 + p * 7 + conf[1], "ix": p % 2 == 1, "imm": p % 3 != 0, "bl": p % 4 >= 2, "traguardo": [10, 11, 12][p % 3]})
+			var m := Motore.nuova({"modo": conf[0], "giocatori": gioc, "rivali": ["memnon", "rabban"] if p % 2 == 0 else (["rhombur", "hundro"] if p % 4 == 1 else (["piter_bl", "tuek"] if p % 4 == 3 else ["leto", "barone"])), "difficolta": diff, "seme": 1000 + p * 7 + conf[1], "ix": p % 2 == 1, "imm": p % 3 != 0, "bl": p % 4 >= 2, "blt": p % 4 >= 2 and p % 8 != 3, "traguardo": [10, 11, 12][p % 3]})
 			var rng := RandomNumberGenerator.new()
 			rng.seed = p * 31 + conf[1]
 			var passi := 0
@@ -75,14 +77,17 @@ func _init() -> void:
 					comandanti += g["abilita"].size()
 			somma_round += m.S["round"]
 			conta += 1
+			for g in m.S["G"]:
+				tessere += g["tech"].size()
 			var cl := m.classifica()
 			vittorie["umano" if m.S["G"][cl[0]]["tipo"] == "umano" else "rivale"] += 1
 	print("partite finite: %d, round medi: %.1f, vittorie: %s, errori: %d" % [conta, float(somma_round) / max(1, conta), vittorie, errori])
 	Dati.ix = true
 	Dati.imm = true
 	Dati.bl = true
+	Dati.blt = false
 	assert(Dati.mazzo_intrighi().size() == 83)
 	assert(Dati.mazzo_impero().size() == 151)
-	print("leader usati: ", usati, " - Abilita dei Comandanti prese: ", comandanti)
+	print("leader usati: ", usati, " - Abilita dei Comandanti prese: ", comandanti, " - tessere Tecnologia in mano a fine partita: ", tessere)
 	print("mazzi: impero %d, intrighi %d, hagal solitario %d, hagal due %d" % [Dati.mazzo_impero().size(), Dati.mazzo_intrighi().size(), Dati.mazzo_hagal(1).size(), Dati.mazzo_hagal(2).size()])
 	quit(1 if errori > 0 else 0)

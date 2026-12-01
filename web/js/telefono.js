@@ -12,6 +12,7 @@ if (q.get('ix')) LEADER.push(['rhombur', 'Principe Rhombur Vernius', img('ix', 2
   ['armand', 'Arciduca Armand Ecaz', img('ix', 4)], ['ilesa', 'Ilesa Ecaz', img('ix', 1)], ['tessia', 'Tessia Vernius', img('ix', 3)]);
 if (q.get('bl')) LEADER.push(['duncan', 'Duncan Idaho', img('bl', 1)], ['chani_bl', 'Chani', img('bl', 2)], ['piter_bl', 'Piter De Vries', img('bl', 3)],
   ['tuek', 'Esmar Tuek', img('bl', 5)], ['yrkoon', "Timoniere Y'rkoon", img('bl', 4)]);
+if (q.get('bl') && q.get('blt')) LEADER.push(['kota', 'Kota Odax di Ix', img('bl', 0)]);
 const FAZIONI = { imp: 'Imperatore', gilda: 'Gilda', bg: 'Bene Gesserit', fremen: 'Fremen' };
 const ICONE = { imp: 'Imperatore', gilda: 'Gilda Spaziale', bg: 'Bene Gesserit', fremen: 'Fremen', land: 'Landsraad', citta: 'Città', spezia: 'Spezia' };
 

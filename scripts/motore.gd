@@ -24,6 +24,7 @@ static func da_json(testo: String) -> Motore:
 		Dati.ix = m.S.get("ix", false)
 		Dati.imm = m.S.get("imm", false)
 		Dati.bl = m.S.get("bl", false)
+		Dati.blt = m.S.get("blt", false)
 		Dati.tuek = m.S.get("tuek", false)
 	return m
 
@@ -73,6 +74,7 @@ func _prepara(cfg: Dictionary) -> void:
 	Dati.ix = cfg.get("ix", false)
 	Dati.imm = cfg.get("imm", false)
 	Dati.bl = cfg.get("bl", false)
+	Dati.blt = Dati.bl and cfg.get("blt", false)
 	Dati.tuek = false
 	S = {"modo": modo, "seme": int(cfg.get("seme", 12345)) & 0x7fffffff, "round": 0, "fase": "agenti", "stadio": "inizio",
 		"G": [], "caselle": {}, "bonus": {"bacino": 0, "hagga": 0, "distesa": 0, "tuek": 0},
@@ -84,7 +86,7 @@ func _prepara(cfg: Dictionary) -> void:
 		"cgiro": [], "ci": 0, "cpass": 0, "cstadio": "", "esito": [], "fine": false,
 		"bl": Dati.bl, "tuek": false, "sard_caselle": [], "sard_banca": 0, "ab_mazzo": [], "ab_fila": [],
 		"imm": Dati.imm, "tl_mazzo": [], "tl_fila": [], "tl_spezia": 2, "c_intrighi": [],
-		"ix": Dati.ix, "tech_pile": [[], [], []], "cor_luogo": {"arrakeen": -1, "carthag": -1, "bacino": -1}, "cor_round": {"arrakeen": 0, "carthag": 0, "bacino": 0}}
+		"ix": Dati.ix, "blt": Dati.blt, "kota_tech": "", "tech_pile": [[], [], []], "cor_luogo": {"arrakeen": -1, "carthag": -1, "bacino": -1}, "cor_round": {"arrakeen": 0, "carthag": 0, "bacino": 0}}
 	for c in Dati.tutte_caselle():
 		S["caselle"][c] = []
 	var lista_umani: Array = cfg.get("giocatori", [{"nome": "Giocatore", "leader": "paul"}])
@@ -135,11 +137,19 @@ func _prepara(cfg: Dictionary) -> void:
 		S["tl_mazzo"] = DatiImm.TLEILAXU.keys()
 		_mescola(S["tl_mazzo"])
 		S["tl_fila"] = [S["tl_mazzo"].pop_back(), S["tl_mazzo"].pop_back()]
+	# tessere Tecnologia: quelle di Ix, quelle del Modulo Tecnologia di Bloodlines, o tutte insieme in tre pile
+	var tessere: Array = []
 	if S["ix"]:
-		var tessere: Array = DatiIx.TECH.keys()
-		_mescola(tessere)
-		for k in 18:
-			S["tech_pile"][k % 3].append(tessere[k])
+		tessere += DatiIx.TECH.keys()
+	if S["blt"]:
+		tessere += DatiBl.TECH.keys()
+	_mescola(tessere)
+	for k in tessere.size():
+		S["tech_pile"][k % 3].append(tessere[k])
+	# Progetto Segreto di Kota Odax: sceglie una delle ultime tessere delle pile
+	for gk in S["G"].size():
+		if S["G"][gk]["leader"] == "kota" and S["G"][gk]["tipo"] == "umano" and not tessere.is_empty():
+			S["coda"].append({"g": gk, "fx": [["_x", "kota_inizio"]], "ctx": {}})
 	for gi in S["G"].size():
 		var g: Dictionary = S["G"][gi]
 		if g["tipo"] == "umano":
@@ -239,6 +249,14 @@ func _pesca(gi: int, n: int) -> void:
 			_mescola(g["mazzo"])
 		g["mano"].append(g["mazzo"].pop_back())
 
+## Tute a Sospensione: ogni Intrigo pescato o rubato nel proprio turno porta una truppa nel Conflitto
+func _tute(gi: int) -> void:
+	var g: Dictionary = S["G"][gi]
+	if "tute_sospensori" in g["tech"] and g["tipo"] == "umano" and S["turno"] == gi and S["fase"] == "agenti" and g["scorta"] > 0:
+		g["scorta"] -= 1
+		g["conf"] += 1
+		_log("%s: Tute a Sospensione, 1 truppa nel Conflitto." % g["nome"])
+
 func _intrigo(gi: int, n: int) -> void:
 	var g: Dictionary = S["G"][gi]
 	if g["tipo"] == "hagal":
@@ -251,6 +269,7 @@ func _intrigo(gi: int, n: int) -> void:
 			S["scarti_intrighi"] = []
 			_mescola(S["intrighi"])
 		g["intrighi"].append(S["intrighi"].pop_back())
+		_tute(gi)
 
 func _pv(gi: int, n: int) -> void:
 	var g: Dictionary = S["G"][gi]
@@ -349,6 +368,8 @@ func _cond(gi: int, c: String, ctx: Dictionary) -> bool:
 			return S["G"][gi]["spezia_presa"] >= 2
 		"comandante":
 			return S["G"][gi]["sard_conf"] > 0
+		"tech":
+			return S["G"][gi]["tech"].size() >= int(p[1])
 		"nav_gilda":
 			return ctx.get("fazione", "") == "gilda"
 		"innestata":
@@ -491,6 +512,8 @@ func _prossimo_passo() -> void:
 func icone_carta(gi: int, id: String, innestata := false) -> Array:
 	var d: Dictionary = Dati.carta(id)
 	var ic: Array = d.get("ic", []).duplicate()
+	if id == "anello" and "servoricevitori" in S["G"][gi]["tech"]:
+		ic += ["imp", "gilda", "bg", "fremen"]
 	if innestata:
 		ic += d.get("ic_innesto", [])
 	if d.has("ic_se"):
@@ -526,6 +549,11 @@ func costo_casella(gi: int, c: String, id := "") -> Dictionary:
 		k["solari"] = max(0, k["solari"] - 2)
 	if Dati.casella(c)["ic"] == "land" and S["G"][gi]["leader"] == "leto" and k.has("solari"):
 		k["solari"] = max(0, k["solari"] - 1)
+	if "camera_navigazione" in S["G"][gi]["tech"]:
+		if k.get("solari", 0) > 0:
+			k["solari"] -= 1
+		elif k.get("spezia", 0) > 0:
+			k["spezia"] -= 1
 	return k
 
 ## Motivo per cui non si può andare sulla casella ("" = si può)
@@ -956,6 +984,8 @@ func _azione_agente(gi: int, mano_i: int, c: String, mano_j := -1) -> void:
 		fx.append(["infl", d["ic"]])
 	_bonus_controllo(c)
 	fx += d["fx"]
+	if S["blt"] and not S["ix"] and d["ic"] == "land":
+		fx.append(["sp", "ambasciata"])
 	if bg_urgente:
 		fx.append(["pesca", 1])
 	if c in S["sard_caselle"]:
@@ -1038,6 +1068,9 @@ func puo_usurpare(gi: int) -> bool:
 func _passa_turno() -> void:
 	var n: int = S["G"].size()
 	var da: int = S["turno"]
+	for id in S["G"][da].get("tech_turno", []):
+		S["G"][da]["tech_girate"].erase(id)
+	S["G"][da]["tech_turno"] = []
 	S["G"][da]["ilesa_turni"] = int(S["G"][da].get("ilesa_turni", 0)) + 1
 	if int(S["G"][da]["ilesa_turni"]) >= 2:
 		S["G"][da]["ilesa_torna"] = ""
@@ -1404,11 +1437,12 @@ func _speciale(gi: int, f: Array, ctx: Dictionary) -> void:
 		"ruba_intrighi":
 			for j in _avversari(gi):
 				var a: Dictionary = S["G"][j]
-				if a["intrighi"].size() >= 4:
+				if a["intrighi"].size() >= 4 and (not "caveau_genetico" in a["tech"] or a["intrighi"].size() >= 5):
 					var k := _rnd(a["intrighi"].size())
 					g["intrighi"].append(a["intrighi"][k])
 					a["intrighi"].remove_at(k)
 					_log("%s ruba un Intrigo a %s." % [g["nome"], a["nome"]])
+					_tute(gi)
 		"consiglio":
 			g["consiglio"] = true
 			_log("%s ottiene un seggio nel Gran Consiglio." % g["nome"])
@@ -1573,7 +1607,7 @@ func _speciale(gi: int, f: Array, ctx: Dictionary) -> void:
 				_spingi(gi, [["pv", 2]], ctx)
 			elif n >= 3:
 				_spingi(gi, [["pv", 1]], ctx)
-		"ritira_nemico", "elimina_per_combattere", "ritira2_pers", "elimina_rivelata", "miracolo", "comandante_banca", "fede_sud", "futuri", "forze_elite", "shigawire", "forti", "ricambiare", "accordo_ritirata", "guardia_onore", "requisire_produzione", "invito", "legame_tenue", "pozze_sacre", "pieno_risorse", "perdi_conf", "perdi_truppe", "calcolatore", "infl_inseguita", "perspicace", "insidioso", "innaturale", "controllato", "elimina_mano", "astuzia_nav", "nav_elimina", "nav_influenza", "nav_smf", "nav_pers", "nella_mischia", "manovra_fedaykin", "truppa_ferma", "contrabbando_tuek", "tuek_bonus":
+		"ritira_nemico", "elimina_per_combattere", "ritira2_pers", "elimina_rivelata", "miracolo", "comandante_banca", "fede_sud", "futuri", "forze_elite", "shigawire", "forti", "ricambiare", "accordo_ritirata", "guardia_onore", "requisire_produzione", "invito", "legame_tenue", "pozze_sacre", "pieno_risorse", "perdi_conf", "perdi_truppe", "calcolatore", "infl_inseguita", "perspicace", "insidioso", "innaturale", "controllato", "elimina_mano", "astuzia_nav", "nav_elimina", "nav_influenza", "nav_smf", "nav_pers", "nella_mischia", "manovra_fedaykin", "truppa_ferma", "contrabbando_tuek", "tuek_bonus", "ambasciata", "navette_sbarco", "ingegneria_inversa", "ricerca_campo", "due_influenze", "lame":
 			_speciale_bl(gi, f, ctx)
 		"richiama_agente", "canesedia", "slig", "piter_geniale", "svolta", "feromoni", "ghola", "impostore", "cospirazione_int", "torna_in_mano", "chirurgo", "combatti", "per_umanita", "mapes", "kit_dissezione", "maestro_tl", "ricerca_intrigo", "carisma1", "burattino", "posizionamento", "studiare_melange", "contrattacco", "sacrificio", "raccolta_cellule", "tl_sostituisci", "fine_innesti":
 			_speciale_imm(gi, f, ctx)
@@ -1740,7 +1774,7 @@ func _risposta(att: Dictionary, i: int) -> void:
 				var k: int = g["intrighi"].find(d["id"])
 				if k != -1:
 					_gioca_intrigo(gi, k)
-		"sard_compra", "sard_abilita", "schiera_sard", "rit_nemico", "elim_comb", "rit2", "miracolo", "elite", "forti", "tenue_c", "insidioso", "innaturale", "controllato", "elim_mano", "nav_scegli", "nav_el", "nav_infl", "nav_smf", "mischia", "fedaykin", "tuek_anello", "disperato":
+		"navette", "ing_inv", "ric_campo", "due_infl", "lame", "kota_inizio", "sard_compra", "sard_abilita", "schiera_sard", "rit_nemico", "elim_comb", "rit2", "miracolo", "elite", "forti", "tenue_c", "insidioso", "innaturale", "controllato", "elim_mano", "nav_scegli", "nav_el", "nav_infl", "nav_smf", "mischia", "fedaykin", "tuek_anello", "disperato":
 			_risposta_bl(att, i)
 		"ricerca", "paga_es", "piter", "svolta", "feromoni", "chirurgo", "umanita", "mapes", "kit", "maestro_tl", "ricerca_intrigo", "richiama_ag":
 			_risposta_imm(att, i)
@@ -1751,6 +1785,14 @@ func _risposta(att: Dictionary, i: int) -> void:
 func _flusso(gi: int, f: Array, ctx: Dictionary) -> void:
 	var g: Dictionary = S["G"][gi]
 	match f[1]:
+		"kota_inizio":
+			var opk := []
+			for p in 3:
+				if not S["tech_pile"][p].is_empty():
+					var id: String = S["tech_pile"][p][S["tech_pile"][p].size() - 1]
+					opk.append({"t": "%s (%d spezia)" % [Dati.tech(id)["nome"], Dati.tech(id)["costo"]], "p": p, "tech": id})
+			if not opk.is_empty():
+				_chiedi(gi, "kota_inizio", "Progetto Segreto: quale tessera tieni da parte?", opk)
 		"togli_conf":
 			_chiedi(gi, "togli_conf", "Quali unità ritiri dal Conflitto?" if f[2] == "guarn" else "Quali unità perdi nel Conflitto?", f[3], {"dove": f[2]})
 		"barone":
@@ -1809,6 +1851,11 @@ func _flusso(gi: int, f: Array, ctx: Dictionary) -> void:
 		"rivale_spende":
 			_rivale_spende(gi)
 		"rivale_fine":
+			if g["agenti"] <= 0 and g["tipo"] == "rivale":
+				if "deposito_addestramento" in g["tech"]:
+					g["spade"] += 2
+				if "baia_consegna" in g["tech"]:
+					g["solari"] += 2
 			_passa_turno()
 		"vittoria":
 			for id in g["intrighi"]:
@@ -1894,6 +1941,10 @@ func _turno_rivale(gi: int) -> void:
 			continue
 		if c == "tuek" and (not S["tuek"] or S["bonus"].get("tuek", 0) <= 0):
 			continue
+		if c == "tech":
+			if g["maestro"]:
+				_rivale_tech_bl(gi)
+			continue
 		if c == "raccolta":
 			c = ""
 			var meglio := -1
@@ -1920,11 +1971,11 @@ func _turno_rivale(gi: int) -> void:
 			if g["tipo"] == "hagal":
 				S["sard_caselle"].erase(c)
 				_log("La Casa di Hagal rimuove il Comandante Sardaukar da %s." % d["nome"])
-			elif g["maestro"] and g["solari"] >= 2:
-				g["solari"] -= 2
+			elif g["maestro"] and g["solari"] >= costo_comandante(gi):
+				g["solari"] -= costo_comandante(gi)
 				S["sard_caselle"].erase(c)
 				g["sard_guarn"] += 1
-				_log("%s paga 2 solari per il Comandante Sardaukar." % g["nome"])
+				_log("%s paga %d solari per il Comandante Sardaukar." % [g["nome"], costo_comandante(gi)])
 		# difficoltà Esperto: nei Conflitti I e II non schiera se è già in vantaggio di 2 o più truppe
 		var schiera := comb
 		if comb and S["esperto"] and g["tipo"] == "rivale" and Dati.conflitto(S["conflitto"])["liv"] < 3:
@@ -2009,7 +2060,7 @@ func _rivale_spende(gi: int) -> void:
 		_log("%s spende 3 Intrighi: 1 Punto Vittoria." % g["nome"])
 	for r in [["acqua", 3], ["solari", 7], ["spezia", 7]]:
 		# con Ix i Rivali tengono la spezia per la Tecnologia, tranne nei Conflitti III
-		if r[0] == "spezia" and S["ix"] and Dati.conflitto(S["conflitto"]).get("liv", 3) < 3:
+		if r[0] == "spezia" and (S["ix"] or (S["blt"] and g["maestro"])) and Dati.conflitto(S["conflitto"]).get("liv", 3) < 3:
 			continue
 		while g[r[0]] >= r[1]:
 			g[r[0]] -= r[1]
@@ -2261,10 +2312,14 @@ func _unita_nel_conflitto(gi: int) -> int:
 func tech_usabili(gi: int) -> Array:
 	var l := []
 	var g: Dictionary = S["G"][gi]
-	if not S["ix"] or g["tipo"] != "umano" or S["fase"] != "agenti":
+	if not (S["ix"] or S["blt"]) or g["tipo"] != "umano" or S["fase"] != "agenti":
 		return l
 	for id in g["tech"]:
-		var d: Dictionary = DatiIx.TECH[id]
+		var d: Dictionary = Dati.tech(id)
+		if d.get("per_turno", false):
+			if not id in g["tech_girate"] and S["turno"] == gi and S["stadio"] == "inizio" and not g["intrighi"].is_empty() and not g["combatti"]:
+				l.append(id)
+			continue
 		if d.get("gira", false) and not id in g["tech_girate"]:
 			if d.has("costo_uso") and not _puo_pagare(gi, d["costo_uso"]):
 				continue
@@ -2281,8 +2336,14 @@ func tech_usabili(gi: int) -> Array:
 
 func _usa_tech(gi: int, id: String) -> void:
 	var g: Dictionary = S["G"][gi]
-	var d: Dictionary = DatiIx.TECH[id]
+	var d: Dictionary = Dati.tech(id)
 	_log("%s usa la tessera %s." % [g["nome"], d["nome"]])
+	if d.get("per_turno", false):
+		# vale per questo turno: si segna tra le girate e torna libera al turno successivo
+		g["tech_girate"].append(id)
+		g["tech_turno"] = g.get("tech_turno", []) + [id]
+		_spingi(gi, d["uso"], {"turno": true})
+		return
 	if d.get("gira", false):
 		g["tech_girate"].append(id)
 		_spingi(gi, d["uso"], {"turno": true})
@@ -2307,10 +2368,18 @@ func _spie_soniche(gi: int, messi: int) -> void:
 
 func _costo_tech(gi: int, pila: int, sconto: int, in_solari: bool) -> Dictionary:
 	var g: Dictionary = S["G"][gi]
-	if S["tech_pile"][pila].is_empty():
+	var id: String
+	if pila == -1:
+		# Progetto Segreto di Kota Odax: la tessera coperta costa 1 spezia in meno
+		if g["leader"] != "kota" or str(S["kota_tech"]) == "":
+			return {}
+		id = S["kota_tech"]
+		sconto += 1
+	elif S["tech_pile"][pila].is_empty():
 		return {}
-	var id: String = S["tech_pile"][pila][0]
-	var pieno: int = max(0, DatiIx.TECH[id]["costo"] - sconto)
+	else:
+		id = S["tech_pile"][pila][0]
+	var pieno: int = max(0, Dati.tech(id)["costo"] - sconto)
 	var neg: int = min(g["negoziatori"], pieno)
 	var paga: int = pieno - neg
 	var ris := "spezia"
@@ -2326,19 +2395,50 @@ func _compra_tech(gi: int, k: Dictionary) -> void:
 	g["negoziatori"] -= k["neg"]
 	g["scorta"] += k["neg"]
 	g[k["ris"]] -= k["paga"]
-	S["tech_pile"][k["pila"]].pop_front()
+	if k["pila"] == -1:
+		S["kota_tech"] = ""
+	else:
+		S["tech_pile"][k["pila"]].pop_front()
 	g["tech"].append(k["id"])
-	_log("%s acquisisce la tessera %s per %d %s." % [g["nome"], DatiIx.TECH[k["id"]]["nome"], k["paga"], k["ris"]])
-	_spingi(gi, DatiIx.TECH[k["id"]].get("acq", []), {})
+	_log("%s acquisisce la tessera %s per %d %s." % [g["nome"], Dati.tech(k["id"])["nome"], k["paga"], k["ris"]])
+	var acq: Array = Dati.tech(k["id"]).get("acq", [])
+	if g["tipo"] != "umano":
+		# i Rivali: Servoricevitori usano l'abilità dell'Anello del Rivale, Caveau Genetico dà un Intrigo
+		if k["id"] == "servoricevitori":
+			acq = [["anello"]]
+		elif k["id"] == "caveau_genetico":
+			acq = [["intrigo", 1]]
+		elif k["id"] == "matrice_planetaria":
+			acq = []
+	_spingi(gi, acq, {})
+
+## Carta Hagal Acquisire Tecnologia: senza tessere col contrassegno visibili se ne scarta una dalla pila più alta
+func _rivale_tech_bl(gi: int) -> void:
+	for giro in 6:
+		var visibile := false
+		for p in 3:
+			if not S["tech_pile"][p].is_empty() and Dati.tech_rivale(S["tech_pile"][p][0]):
+				visibile = true
+		if visibile:
+			break
+		var alta := -1
+		for p in 3:
+			if not S["tech_pile"][p].is_empty() and (alta == -1 or S["tech_pile"][p].size() > S["tech_pile"][alta].size()):
+				alta = p
+		if alta == -1:
+			return
+		_log("Nessuna tessera per i Rivali: %s viene scartata." % Dati.tech(S["tech_pile"][alta][0])["nome"])
+		S["tech_pile"][alta].pop_front()
+	_rivale_tech(gi, 1)
 
 func _rivale_tech(gi: int, sconto: int) -> bool:
 	var meglio := {}
 	for p in 3:
 		var k := _costo_tech(gi, p, sconto, false)
 		# i Rivali acquisiscono solo le tessere con il loro contrassegno nell'angolo
-		if not k.is_empty() and not DatiIx.TECH[k["id"]]["f"] in DatiIx.TECH_RIVALI:
+		if not k.is_empty() and not Dati.tech_rivale(k["id"]):
 			continue
-		if not k.is_empty() and (meglio.is_empty() or DatiIx.TECH[k["id"]]["costo"] > DatiIx.TECH[meglio["id"]]["costo"]):
+		if not k.is_empty() and (meglio.is_empty() or Dati.tech(k["id"])["costo"] > Dati.tech(meglio["id"])["costo"]):
 			meglio = k
 	if meglio.is_empty():
 		return false
@@ -2381,10 +2481,10 @@ func _esegui_ix(gi: int, f: Array, ctx: Dictionary) -> void:
 			if not umano:
 				return
 			var op := [{"t": "Non acquisto"}]
-			for p in 3:
+			for p in [0, 1, 2, -1]:
 				var k := _costo_tech(gi, p, sconto, f.size() > 2)
 				if not k.is_empty():
-					var t := "%s: %d %s" % [DatiIx.TECH[k["id"]]["nome"], k["paga"], k["ris"]]
+					var t := "%s: %d %s" % [Dati.tech(k["id"])["nome"], k["paga"], k["ris"]]
 					if k["neg"] > 0:
 						t += " e %d Negoziatori" % k["neg"]
 					op.append({"t": t, "k": k, "tech": k["id"]})
@@ -2574,6 +2674,9 @@ func _flusso_ix(gi: int, f: Array, ctx: Dictionary) -> void:
 						opi.append({"t": Dati.carta(cid)["nome"], "id": cid, "carta": cid})
 				_chiedi(gi, "ilesa_metti", "Un passo avanti: quale carta metti da parte fino al tuo secondo turno?", opi)
 		"vinto":
+			if "matrice_planetaria" in g["tech"] and g["tipo"] == "umano":
+				_pesca(gi, 1)
+				_log("%s: Matrice Planetaria, pesca 1 carta." % g["nome"])
 			if "trappole_vento" in g["tech"]:
 				g["acqua"] += 1
 				_log("%s: Trappole a Vento, 1 acqua." % g["nome"])
@@ -2581,6 +2684,12 @@ func _flusso_ix(gi: int, f: Array, ctx: Dictionary) -> void:
 				g["solari"] += 2
 		"dopo_rivela":
 			S["coda"].push_front({"g": gi, "fx": [["_x", "dopo_rivela_bl"]], "ctx": {}})
+			if "messaggi_autodistruttivi" in g["tech"]:
+				g["pers"] += 1
+			if "deposito_addestramento" in g["tech"] and g["pers"] >= 6:
+				g["spade"] += 2
+			if "baia_consegna" in g["tech"] and g["pers"] >= 6:
+				g["solari"] += 2
 			if "artiglieria" in g["tech"]:
 				g["spade"] += g["carte_spade"]
 			if "armi_proibite" in g["tech"] and g["consiglio"]:
@@ -3058,7 +3167,7 @@ func _prepara_bl() -> void:
 		S["ab_fila"].append(S["ab_mazzo"].pop_back())
 
 func costo_comandante(gi: int) -> int:
-	return max(0, 2 - S["G"][gi]["sconto_sard"])
+	return max(0, 2 - S["G"][gi]["sconto_sard"] - (1 if "alto_comando" in S["G"][gi]["tech"] else 0))
 
 ## Una volta per turno si può pagare per reclutare un Comandante dalla propria scorta
 func puo_reclutare_comandante(gi: int) -> bool:
@@ -3086,6 +3195,8 @@ func _prendi_comandante(gi: int) -> void:
 	_log("%s acquisisce un Comandante Sardaukar." % g["nome"])
 	if g["tipo"] != "umano":
 		return
+	if "lame_plastacciaio" in g["tech"]:
+		S["coda"].push_front({"g": gi, "fx": [["sp", "lame"]], "ctx": {}})
 	var op := []
 	for k in S["ab_fila"].size():
 		var a: String = S["ab_fila"][k]
@@ -3242,6 +3353,38 @@ func _speciale_bl(gi: int, f: Array, ctx: Dictionary) -> void:
 	var umano: bool = g["tipo"] == "umano"
 	var comb: bool = S["fase"] == "combattimento"
 	match f[1]:
+		# ---- Modulo Tecnologia
+		"ambasciata":
+			# Ambasciata Ixiana: dopo una casella del Landsraad, 1 spezia di sconto con un seggio nel Gran Consiglio
+			if umano:
+				_spingi(gi, [["tech", 1 if g["consiglio"] else 0]], ctx)
+		"navette_sbarco":
+			if umano and not g["intrighi"].is_empty():
+				var op := []
+				for k in g["intrighi"].size():
+					op.append({"t": "Elimina " + Dati.intrigo(g["intrighi"][k])["nome"], "i": k, "intrigo": g["intrighi"][k]})
+				_chiedi(gi, "navette", "Navette da Sbarco Rapide: quale Intrigo elimini?", op)
+		"ingegneria_inversa":
+			if umano and not g["tech"].is_empty():
+				var op := [{"t": "Nessuna"}]
+				for id in g["tech"]:
+					op.append({"t": "Elimina " + Dati.tech(id)["nome"], "id": id, "tech": id})
+				_chiedi(gi, "ing_inv", "Ingegneria Inversa: elimina una tua tessera per 1 Intrigo e 1 carta", op)
+		"ricerca_campo":
+			if umano and tc(gi) > 0:
+				var op := [{"t": "Ritira 1 truppa", "n": 1}]
+				if tc(gi) >= 2:
+					op.append({"t": "Ritira 2 truppe", "n": 2})
+				_chiedi(gi, "ric_campo", "Ricerca sul Campo di Battaglia: ritira truppe per acquisire una tessera con 1 spezia di sconto", op)
+		"due_influenze":
+			if umano:
+				var op := []
+				for fz in Dati.FAZIONI:
+					op.append({"t": Dati.NOME_FAZIONE[fz], "f": fz})
+				_chiedi(gi, "due_infl", "Scegli la prima Fazione (1 Influenza)", op, {"primo": ""})
+		"lame":
+			if "lame_plastacciaio" in g["tech"] and not S["ab_fila"].is_empty():
+				_chiedi(gi, "lame", "Lame di Plastacciaio: eliminare la tessera per prendere un'altra Abilità dei Comandanti?", [{"t": "Sì"}, {"t": "No"}])
 		"ritira_nemico":
 			var op := []
 			for j in _avversari(gi):
@@ -3447,6 +3590,42 @@ func _risposta_bl(att: Dictionary, i: int) -> void:
 	var o: Dictionary = att["op"][i]
 	var d: Dictionary = att.get("dati", {})
 	match att["k"]:
+		"navette":
+			var id: String = g["intrighi"][o["i"]]
+			g["intrighi"].remove_at(o["i"])
+			_log("%s elimina l'Intrigo %s: le sue unità possono andare nel Conflitto in questo turno." % [g["nome"], Dati.intrigo(id)["nome"]])
+			g["combatti"] = true
+		"ing_inv":
+			if o.has("id"):
+				g["tech"].erase(o["id"])
+				_log("%s elimina la tessera %s." % [g["nome"], Dati.tech(o["id"])["nome"]])
+				_spingi(gi, [["intrigo", 1], ["pesca", 1]], {})
+		"ric_campo":
+			_togli_conf(gi, o["n"], "guarn")
+			_spingi(gi, [["tech", 1]], {})
+		"due_infl":
+			_influenza(gi, o["f"], 1)
+			if d["primo"] == "":
+				var op := []
+				for fz in Dati.FAZIONI:
+					if fz != o["f"]:
+						op.append({"t": Dati.NOME_FAZIONE[fz], "f": fz})
+				_chiedi(gi, "due_infl", "Scegli la seconda Fazione (1 Influenza)", op, {"primo": o["f"]})
+		"lame":
+			if i == 0 and "lame_plastacciaio" in g["tech"]:
+				g["tech"].erase("lame_plastacciaio")
+				_log("%s elimina Lame di Plastacciaio per un'altra Abilità." % g["nome"])
+				var op := []
+				for k in S["ab_fila"].size():
+					var a: String = S["ab_fila"][k]
+					if not a in g["abilita"]:
+						op.append({"t": "%s - %s" % [DatiBl.ABILITA[a]["nome"], DatiBl.ABILITA[a]["testo"]], "k": k})
+				if not op.is_empty():
+					_chiedi(gi, "sard_abilita", "Scegli un'altra Abilità dei Comandanti", op)
+		"kota_inizio":
+			var id: String = S["tech_pile"][o["p"]].pop_back()
+			S["kota_tech"] = id
+			_log("%s mette da parte una tessera Tecnologia coperta." % g["nome"])
 		"sard_compra":
 			if i == 0:
 				g["solari"] -= costo_comandante(gi)

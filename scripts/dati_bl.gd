@@ -18,8 +18,8 @@ const ABILITA := {
 	"tenace": {"nome": "Tenace", "testo": "Turno di Rivelazione: recluta 1 truppa."},
 }
 
-## Carta della Casa di Hagal usata solo con Esmar Tuek in gioco (indice 300)
-const HAGAL := [{"c": "tuek", "fx": [["spezia", 1], ["sp", "tuek_bonus"]], "spade": 2}]
+## Carte della Casa di Hagal: 300 = Sietch di Tuek (solo con Esmar Tuek), 301 = Acquisire Tecnologia (Modulo Tecnologia)
+const HAGAL := [{"c": "tuek", "fx": [["spezia", 1], ["sp", "tuek_bonus"]], "spade": 2}, {"c": "tech", "fx": [], "spade": 1}]
 const CASELLA_TUEK := {"nome": "Sietch di Tuek", "ic": "spezia", "fx": [["oppure", [["spezia", 1]], [["pesca", 1]]], ["sp", "tuek_bonus"]], "comb": true, "creatore": 0, "pos": [0.42, 1.075]}
 
 const IMPERO := {
@@ -83,6 +83,8 @@ const NAVIGAZIONE := {
 }
 
 const LEADER := {
+	"kota": {"nome": "Kota Odax di Ix", "casa": "Ix", "f": 0, "ab": "Progetto Segreto", "ab_testo": "Inizio partita: guardi l'ultima tessera di ogni pila e ne metti una coperta sul tuo Leader. Ogni volta che puoi acquisire una tessera Tecnologia puoi scegliere questa, con 1 spezia di sconto.",
+		"an": "Ingegneria Inversa", "an_testo": "1 spezia, oppure elimina una tua tessera Tecnologia per pescare 1 carta Intrigo e 1 carta.", "anello": [["oppure", [["spezia", 1]], [["sp", "ingegneria_inversa"]]]], "rivale": false, "tecnologia": true},
 	"duncan": {"nome": "Duncan Idaho", "casa": "Casa degli Atreides", "f": 1, "ab": "Maestro di Spada dei Ginaz", "ab_testo": "La casella Maestro di Scherma ti costa 2 solari in meno.",
 		"an": "Nella mischia", "an_testo": "Puoi prendere l'Agente inviato in questo turno e schierarlo nel Conflitto come unità di forza 2 che non può essere ritirata (forza 3 se hai il Maestro di Scherma).", "anello": [["sp", "nella_mischia"]], "rivale": false},
 	"chani_bl": {"nome": "Chani", "casa": "Fremen", "f": 2, "ab": "Stratega", "ab_testo": "Ogni volta che ritiri o perdi truppe dal Conflitto avanzi di altrettanti passi sul tracciato delle Tattiche: 1 spezia al terzo passo, 1 acqua all'ottavo, poi si ricomincia.",
@@ -149,3 +151,32 @@ static func mazzo_abilita() -> Array:
 		m.append(a)
 		m.append(a)
 	return m
+
+# ------------------------------------------------------------------ Modulo Tecnologia
+## Tessere Tecnologia del Modulo Tecnologia di Bloodlines usabili con il gioco base
+## (escluse quelle che richiedono spie, contratti o le carte di Uprising). "riv" = contrassegno dei Rivali.
+const TECH := {
+	"matrice_planetaria": {"nome": "Matrice Planetaria", "costo": 2, "acq": [["elimina"]], "riv": true, "testo": "Quando vinci un Conflitto: pesca 1 carta.", "f": 0},
+	"servoricevitori": {"nome": "Servoricevitori", "costo": 2, "acq": [["sp", "anello"]], "riv": true, "testo": "Il tuo Anello con Sigillo ha anche le icone Imperatore, Gilda Spaziale, Bene Gesserit e Fremen.", "f": 1},
+	"tute_sospensori": {"nome": "Tute a Sospensione", "costo": 3, "riv": false, "testo": "Per ogni carta Intrigo che peschi o rubi nel tuo turno: recluta 1 truppa e schierala nel Conflitto.", "f": 3},
+	"deposito_addestramento": {"nome": "Deposito d'Addestramento", "costo": 1, "riv": true, "testo": "Rivelazione: con 6 o più persuasione, 2 spade.", "f": 4},
+	"lame_plastacciaio": {"nome": "Lame di Plastacciaio", "costo": 3, "acq": [["solari", 4]], "riv": false, "testo": "Quando recluti un Comandante Sardaukar puoi eliminare questa tessera per prendere un'altra Abilità dei Comandanti.", "f": 5},
+	"navette_sbarco": {"nome": "Navette da Sbarco Rapide", "costo": 4, "acq": [["truppe", 2]], "riv": true, "per_turno": true, "uso": [["sp", "navette_sbarco"]], "testo": "Turno Agente: elimina un Intrigo dalla mano per schierare unità nel Conflitto come su una casella di combattimento.", "f": 6},
+	"alto_comando": {"nome": "Alto Comando Sardaukar", "costo": 7, "acq": [["pv", 1]], "riv": true, "testo": "Reclutare un Comandante Sardaukar (anche quando lo acquisisci) ti costa 1 solari in meno.", "f": 7},
+	"messaggi_autodistruttivi": {"nome": "Messaggi Autodistruttivi", "costo": 4, "acq": [["intrigo", 2]], "riv": true, "testo": "Rivelazione: 1 persuasione.", "f": 8},
+	"baia_consegna": {"nome": "Baia di Consegna", "costo": 3, "acq": [["pesca", 1]], "riv": true, "testo": "Rivelazione: con 6 o più persuasione, 2 solari.", "f": 10},
+	"camera_navigazione": {"nome": "Camera di Navigazione", "costo": 5, "acq": [["infl", "scelta"]], "riv": false, "testo": "Le caselle del tabellone ti costano 1 spezia o 1 solari in meno.", "f": 14},
+	"globi_luminosi": {"nome": "Globi Luminosi", "costo": 2, "acq": [["infl", "scelta"]], "riv": true, "testo": "Puoi guardare la prima carta del tuo mazzo in qualsiasi momento.", "f": 15},
+	"caveau_genetico": {"nome": "Caveau Genetico", "costo": 2, "acq": [["oppure", [["intrigo", 1]], [["pesca", 1]]]], "riv": true, "testo": "I tuoi Intrighi non possono essere rubati, a meno che tu non ne abbia cinque o più.", "f": 16},
+}
+## Carta Impero del modulo (2 copie)
+const IMPERO_TECH := {
+	"ambasciatrice_ix": {"nome": "Ambasciatrice Ixiana", "costo": 4, "fz": [], "ic": ["land"], "ag": [["spezia", 1]], "riv": [["pers", 1], ["se", "tech:2", [["infl", "scelta"]]]], "n": 2, "f": "imp_tech"},
+}
+## Intrighi del modulo
+const INTRIGHI_TECH := {
+	"ricerca_campo": {"nome": "Ricerca sul Campo di Battaglia", "tipo": "CF", "cond_c": "conf1", "fx": [["sp", "ricerca_campo"]], "fine": [["se", "tech:3", [["pv", 1]]]], "f": "int_11"},
+	"ingegneria_rapida": {"nome": "Ingegneria Rapida", "tipo": "T", "fx": [["oppure", [["scarta_per", 1, [["tech", 1]]]], [["se", "tech:3", [["sp", "due_influenze"]]]]]], "f": "int_12"},
+}
+## Carta della Casa di Hagal del modulo (4 copie, solo nel solitario): indice 301
+const ORDINE_TECH := ["kota"]

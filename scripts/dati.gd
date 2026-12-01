@@ -241,6 +241,7 @@ static var imm := false
 ## true quando la partita usa l'espansione Bloodlines; tuek: c'è la casella Sietch di Tuek
 static var bl := false
 static var tuek := false
+static var blt := false          # Modulo Tecnologia di Bloodlines
 
 static func carta(id: String) -> Dictionary:
 	if IMPERO.has(id):
@@ -257,6 +258,8 @@ static func carta(id: String) -> Dictionary:
 		return DatiIx.CONTROLLO
 	if DatiBl.IMPERO.has(id):
 		return DatiBl.IMPERO[id]
+	if DatiBl.IMPERO_TECH.has(id):
+		return DatiBl.IMPERO_TECH[id]
 	return ALTRE.get(id, {})
 
 static func file_carta(id: String) -> String:
@@ -274,6 +277,8 @@ static func file_carta(id: String) -> String:
 		return DatiImm.FILE_FORZE
 	if DatiBl.IMPERO.has(id):
 		return "res://assets/img/bl/%s.webp" % DatiBl.IMPERO[id]["f"]
+	if DatiBl.IMPERO_TECH.has(id):
+		return "res://assets/img/bl/%s.webp" % DatiBl.IMPERO_TECH[id]["f"]
 	return "res://assets/img/carte/%s.webp" % ALTRE[id]["file"]
 
 static func intrigo(id: String) -> Dictionary:
@@ -283,6 +288,8 @@ static func intrigo(id: String) -> Dictionary:
 		return DatiBl.INTRIGHI[id]
 	if DatiBl.CONTORTI.has(id):
 		return DatiBl.CONTORTI[id]
+	if DatiBl.INTRIGHI_TECH.has(id):
+		return DatiBl.INTRIGHI_TECH[id]
 	return DatiIx.INTRIGHI[id] if DatiIx.INTRIGHI.has(id) else DatiImm.INTRIGHI[id]
 
 static func file_intrigo(id: String) -> String:
@@ -290,7 +297,7 @@ static func file_intrigo(id: String) -> String:
 		return "res://assets/img/carte/int_%02d.webp" % INTRIGHI[id]["img"]
 	if DatiImm.INTRIGHI.has(id):
 		return "res://assets/img/imm/%s.webp" % DatiImm.INTRIGHI[id]["f"]
-	if DatiBl.INTRIGHI.has(id) or DatiBl.CONTORTI.has(id):
+	if DatiBl.INTRIGHI.has(id) or DatiBl.CONTORTI.has(id) or DatiBl.INTRIGHI_TECH.has(id):
 		return "res://assets/img/bl/%s.webp" % intrigo(id)["f"]
 	return "res://assets/img/ix/int_%02d.webp" % DatiIx.INTRIGHI[id]["f"]
 
@@ -311,6 +318,8 @@ static func hagal(i: int) -> Dictionary:
 	return HAGAL[i] if i < 100 else DatiIx.HAGAL[i - 100]
 
 static func file_hagal(i: int) -> String:
+	if i >= 301:
+		return "res://assets/img/bl/hag_tech.webp"
 	if i >= 300:
 		return "res://assets/img/bl/hag_tuek.webp"
 	if i < 100:
@@ -340,6 +349,8 @@ static func ordine_leader() -> Array:
 		l += DatiIx.ORDINE_LEADER
 	if bl:
 		l += DatiBl.ORDINE_LEADER
+	if bl and blt:
+		l += DatiBl.ORDINE_TECH
 	return l
 
 static func casella(c: String) -> Dictionary:
@@ -389,6 +400,10 @@ static func mazzo_impero() -> Array:
 		for id in DatiBl.IMPERO:
 			for i in DatiBl.IMPERO[id].get("n", 1):
 				m.append(id)
+	if bl and blt:
+		for id in DatiBl.IMPERO_TECH:
+			for i in DatiBl.IMPERO_TECH[id].get("n", 1):
+				m.append(id)
 	return m
 
 static func mazzo_intrighi() -> Array:
@@ -404,7 +419,24 @@ static func mazzo_intrighi() -> Array:
 				m.append(id)
 	if bl:
 		m += DatiBl.INTRIGHI.keys()
+	if bl and blt:
+		m += DatiBl.INTRIGHI_TECH.keys()
 	return m
+
+## Tessere Tecnologia di Ascesa di Ix e del Modulo Tecnologia di Bloodlines
+static func tech(id: String) -> Dictionary:
+	return DatiIx.TECH[id] if DatiIx.TECH.has(id) else DatiBl.TECH[id]
+
+static func file_tech(id: String) -> String:
+	if DatiIx.TECH.has(id):
+		return DatiIx.file_tech(id)
+	return "res://assets/img/bl/tech_%02d.webp" % DatiBl.TECH[id]["f"]
+
+## Un Rivale può acquisire solo le tessere con il suo contrassegno
+static func tech_rivale(id: String) -> bool:
+	if DatiIx.TECH.has(id):
+		return DatiIx.TECH[id]["f"] in DatiIx.TECH_RIVALI
+	return DatiBl.TECH[id]["riv"]
 
 static func conflitti_per_livello() -> Dictionary:
 	var liv := {1: [], 2: [], 3: []}
@@ -438,4 +470,8 @@ static func mazzo_hagal(umani: int) -> Array:
 	if imm and umani == 1:
 		for i in DatiImm.HAGAL.size():
 			m.append(200 + i)
+	# Modulo Tecnologia senza Ix: 4 carte Acquisire Tecnologia, solo nel solitario
+	if bl and blt and not ix and umani == 1:
+		for k in 4:
+			m.append(301)
 	return m

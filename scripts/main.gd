@@ -31,7 +31,7 @@ var codice_stanza := ""
 var url_stanza := ""
 var qr_dati := ""
 var diario_aperto := false
-var scelte := {"leader": "paul", "diff": "mercenario", "n": 2, "leader_l": ["paul", "leto", "barone", "rabban"], "ix": false, "imm": false, "bl": false, "trag": 10}
+var scelte := {"leader": "paul", "diff": "mercenario", "n": 2, "leader_l": ["paul", "leto", "barone", "rabban"], "ix": false, "imm": false, "bl": false, "blt": false, "trag": 10}
 var dialogo_chiave := ""
 var rng := RandomNumberGenerator.new()
 
@@ -53,7 +53,9 @@ func _ready() -> void:
 	scelte["ix"] = str(par.get("ix", "")) == "1"
 	scelte["imm"] = str(par.get("imm", "")) == "1"
 	scelte["bl"] = str(par.get("bl", "")) == "1"
+	scelte["blt"] = scelte["bl"] and str(par.get("blt", "")) == "1"
 	Dati.bl = scelte["bl"]
+	Dati.blt = scelte["blt"]
 	Dati.ix = scelte["ix"]
 	_costruisci_gioco()
 	strato_menu = Control.new()
@@ -202,10 +204,20 @@ func _interruttore_ix(rifai: Callable, larg := 270.0, px := 19) -> HBoxContainer
 		scelte["trag"] = 11 if scelte["trag"] == 10 else (12 if scelte["trag"] == 11 and scelte["ix"] else 10)
 		rifai.call(), larg, px, UI.GRIGIO if scelte["trag"] == 10 else UI.ORO))
 	for e in [["ix", "Ix"], ["imm", "Immortalità"], ["bl", "Bloodlines"]]:
-		r.add_child(UI.bottone("%s: %s" % [e[1], "SI" if scelte[e[0]] else "NO"], func():
-			scelte[e[0]] = not scelte[e[0]]
+		var etichetta := "%s: %s" % [e[1], "SI" if scelte[e[0]] else "NO"]
+		if e[0] == "bl" and scelte["bl"] and scelte["blt"]:
+			etichetta = "Bloodlines + Tecn."
+		r.add_child(UI.bottone(etichetta, func():
+			# Bloodlines: NO, poi SI, poi SI con il Modulo Tecnologia
+			if e[0] == "bl" and scelte["bl"] and not scelte["blt"]:
+				scelte["blt"] = true
+			else:
+				scelte[e[0]] = not scelte[e[0]]
+				if e[0] == "bl":
+					scelte["blt"] = false
 			Dati.ix = scelte["ix"]
 			Dati.bl = scelte["bl"]
+			Dati.blt = scelte["bl"] and scelte["blt"]
 			if not scelte["leader"] in Dati.ordine_leader():
 				scelte["leader"] = "paul"
 			scelte["leader_l"] = ["paul", "leto", "barone", "rabban"]
@@ -216,6 +228,7 @@ func _griglia_leader(scelto: String, quando: Callable, solo_rivali := false) -> 
 	var g := GridContainer.new()
 	Dati.ix = scelte["ix"]
 	Dati.bl = scelte["bl"]
+	Dati.blt = scelte["bl"] and scelte["blt"]
 	var quanti: int = Dati.ordine_leader().size()
 	var alt_l := 168.0 if quanti <= 8 else (118.0 if quanti <= 12 else 92.0)
 	g.columns = 4 if quanti <= 8 else 6
@@ -321,7 +334,7 @@ func _lobby() -> void:
 	v.add_child(r)
 	var q := QR.new()
 	# il telefono propone anche i Leader delle espansioni accese
-	q.dati = rete.qr(url_stanza + ("&ix=1" if scelte.get("ix", false) else "") + ("&bl=1" if scelte.get("bl", false) else "")) if url_stanza != "" else qr_dati
+	q.dati = rete.qr(url_stanza + ("&ix=1" if scelte.get("ix", false) else "") + ("&bl=1" if scelte.get("bl", false) else "") + ("&blt=1" if scelte.get("bl", false) and scelte.get("blt", false) else "")) if url_stanza != "" else qr_dati
 	q.custom_minimum_size = Vector2(340, 340)
 	r.add_child(q)
 	var c := VBoxContainer.new()
@@ -429,6 +442,8 @@ func _azione_remota(e: Dictionary) -> void:
 
 # ================================================================== partita
 func _avvia(cfg: Dictionary) -> void:
+	if not cfg.has("blt"):
+		cfg["blt"] = scelte["bl"] and scelte["blt"]
 	if not cfg.has("traguardo"):
 		cfg["traguardo"] = scelte["trag"] if scelte["trag"] != 12 or cfg.get("ix", false) else 10
 	m = Motore.nuova(cfg)
@@ -490,11 +505,18 @@ func _dopo_mossa() -> void:
 	_pubblica()
 	_ridisegna()
 	if m.S["attesa"] != null and m.S["attesa"]["tipo"] == "rivale":
-		var quando: int = contatore
-		get_tree().create_timer(PAUSA_RIVALE).timeout.connect(func():
-			if m != null and contatore == quando and m.S["attesa"] != null and m.S["attesa"]["tipo"] == "rivale":
-				if m.fai({"t": "continua"}):
-					_dopo_mossa())
+		_turno_rivale_tra_poco(contatore)
+
+## I turni dei Rivali avanzano da soli; se il giocatore ha aperto una finestra si aspetta che la chiuda
+func _turno_rivale_tra_poco(quando: int) -> void:
+	get_tree().create_timer(PAUSA_RIVALE).timeout.connect(func():
+		if m == null or contatore != quando or m.S["attesa"] == null or m.S["attesa"]["tipo"] != "rivale":
+			return
+		if strato_dialogo.get_child_count() > 0:
+			_turno_rivale_tra_poco(quando)
+			return
+		if m.fai({"t": "continua"}):
+			_dopo_mossa())
 
 func _locale(gi: int) -> bool:
 	return gi >= 0 and m.S["G"][gi]["tipo"] == "umano" and not remoti.has(gi)
@@ -703,7 +725,7 @@ func _disegna_destra() -> void:
 	rb.add_child(UI.bottone("Leader", _mostra_leader, 110, 17, UI.SABBIA))
 	# i pulsanti delle espansioni stanno su una riga sola
 	var esp := []
-	if S["ix"]:
+	if S["ix"] or S.get("blt", false):
 		esp.append(["Tecnologia", _finestra_tech, Color(0.7, 0.85, 0.5)])
 	if S["imm"]:
 		esp.append(["Bene Tleilax", _finestra_tleilax, Color(0.8, 0.6, 0.95)])
@@ -778,6 +800,9 @@ func _disegna_mano() -> void:
 			b.modulate = Color.WHITE if i in intr_ok else Color(0.6, 0.6, 0.6)
 			box_mano.add_child(b)
 	var conta := UI.testo("Mazzo %d\nScarti %d" % [g["mazzo"].size(), g["scarti"].size()], 16, UI.GRIGIO)
+	# Globi Luminosi: si vede la prima carta del mazzo
+	if "globi_luminosi" in g["tech"] and not g["mazzo"].is_empty():
+		conta.text += "\nIn cima:\n" + Dati.carta(g["mazzo"][g["mazzo"].size() - 1])["nome"]
 	box_mano.add_child(conta)
 	if g["leader"] == "paul" and not g["mazzo"].is_empty():
 		var bp := UI.bottone("Prescienza", func(): _anteprima(Dati.file_carta(g["mazzo"][-1]), []), 150, 17, UI.SABBIA)
@@ -985,7 +1010,7 @@ func _disegna_dialogo() -> void:
 			elif o.has("intrigo"):
 				col.add_child(UI.carta(Dati.file_intrigo(o["intrigo"]), 230, _fai.bind({"t": "scelta", "i": i})))
 			elif o.has("tech"):
-				col.add_child(UI.carta(DatiIx.file_tech(o["tech"]), 110, _fai.bind({"t": "scelta", "i": i})))
+				col.add_child(UI.carta(Dati.file_tech(o["tech"]), 110, _fai.bind({"t": "scelta", "i": i})))
 			var bt := UI.bottone(o["t"], _fai.bind({"t": "scelta", "i": i}), 180, 15)
 			bt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			bt.custom_minimum_size = Vector2(180, 70)
@@ -1109,8 +1134,8 @@ func _menu_telefono(att: Dictionary) -> Dictionary:
 			"fine_turno":
 				o["t"] = "Fine del turno"
 			"tech":
-				o["t"] = "Usa " + DatiIx.TECH[a["id"]]["nome"]
-				o["img"] = _f(DatiIx.file_tech(a["id"]))
+				o["t"] = "Usa " + Dati.tech(a["id"])["nome"]
+				o["img"] = _f(Dati.file_tech(a["id"]))
 			"intrigo":
 				o["t"] = "Gioca " + Dati.intrigo(g["intrighi"][a["i"]])["nome"]
 				o["img"] = _f(Dati.file_intrigo(g["intrighi"][a["i"]]))
@@ -1135,7 +1160,7 @@ func _menu_telefono(att: Dictionary) -> Dictionary:
 				elif x.has("intrigo"):
 					o["img"] = _f(Dati.file_intrigo(x["intrigo"]))
 				elif x.has("tech"):
-					o["img"] = _f(DatiIx.file_tech(x["tech"]))
+					o["img"] = _f(Dati.file_tech(x["tech"]))
 		r["op"].append(o)
 	return r
 
@@ -1147,7 +1172,7 @@ func _finestra_tech() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	p.add_child(v)
-	v.add_child(UI.testo("Tecnologia di Ix", 28, UI.ORO, true))
+	v.add_child(UI.testo("Tecnologia di Ix" if S["ix"] else "Ambasciata Ixiana", 28, UI.ORO, true))
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override("separation", 12)
 	for k in 3:
@@ -1157,11 +1182,16 @@ func _finestra_tech() -> void:
 		if pila.is_empty():
 			col.add_child(UI.testo("Pila esaurita", 18, UI.GRIGIO))
 		else:
-			col.add_child(UI.carta(DatiIx.file_tech(pila[0]), 126, func(): _anteprima(DatiIx.file_tech(pila[0]), [])))
-			col.add_child(UI.paragrafo("%s - %d spezia (%d nella pila)" % [DatiIx.TECH[pila[0]]["nome"], DatiIx.TECH[pila[0]]["costo"], pila.size()], 320, 16))
+			col.add_child(UI.carta(Dati.file_tech(pila[0]), 126, func(): _anteprima(Dati.file_tech(pila[0]), [])))
+			col.add_child(UI.paragrafo("%s - %d spezia (%d nella pila)" % [Dati.tech(pila[0])["nome"], Dati.tech(pila[0])["costo"], pila.size()], 320, 16))
 		r.add_child(col)
 	v.add_child(r)
-	v.add_child(UI.paragrafo("Rotta commerciale. Livello 1: 5 solari (1 a ogni avversario) oppure 2 spezia. Livello 2: 2 truppe e 1 influenza. Livello 3: Tecnologia con sconto di 2. Richiamando il Mercantile riscuoti tutti i livelli raggiunti.", 1010, 17, UI.GRIGIO))
+	if S["ix"]:
+		v.add_child(UI.paragrafo("Rotta commerciale. Livello 1: 5 solari (1 a ogni avversario) oppure 2 spezia. Livello 2: 2 truppe e 1 influenza. Livello 3: Tecnologia con sconto di 2. Richiamando il Mercantile riscuoti tutti i livelli raggiunti.", 1010, 17, UI.GRIGIO))
+	else:
+		v.add_child(UI.paragrafo("Quando invii un Agente su una casella del Landsraad puoi acquisire una delle tessere scoperte pagando la spezia indicata; con un seggio nel Gran Consiglio costa 1 spezia in meno.", 1010, 17, UI.GRIGIO))
+	if vista >= 0 and S["G"][vista]["leader"] == "kota" and str(S.get("kota_tech", "")) != "":
+		v.add_child(UI.paragrafo("Progetto Segreto: hai da parte %s (costa 1 spezia in meno)." % Dati.tech(S["kota_tech"])["nome"], 1010, 17, UI.SABBIA))
 	if vista >= 0:
 		var g: Dictionary = S["G"][vista]
 		v.add_child(UI.testo("Le tessere di %s" % g["nome"], 22, UI.ORO))
@@ -1177,12 +1207,12 @@ func _finestra_tech() -> void:
 		for id in g["tech"]:
 			var col := VBoxContainer.new()
 			col.custom_minimum_size.x = 330
-			var im := UI.carta(DatiIx.file_tech(id), 110, func(): _anteprima(DatiIx.file_tech(id), []))
+			var im := UI.carta(Dati.file_tech(id), 110, func(): _anteprima(Dati.file_tech(id), []))
 			if id in g["tech_girate"]:
 				im.modulate = Color(0.45, 0.45, 0.45)
 			col.add_child(im)
 			if id in usabili:
-				col.add_child(UI.bottone("Usa " + DatiIx.TECH[id]["nome"], func(): _fai({"t": "tech", "id": id}), 320, 16))
+				col.add_child(UI.bottone("Usa " + Dati.tech(id)["nome"], func(): _fai({"t": "tech", "id": id}), 320, 16))
 			gr.add_child(col)
 		v.add_child(gr)
 	v.add_child(UI.bottone("Chiudi", func(): UI.svuota(strato_dialogo); _disegna_dialogo(), 300, 22, UI.SABBIA))

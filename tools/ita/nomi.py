@@ -22,12 +22,14 @@ for cur,id,nome,f,l in sez('dati_imm.gd'):
         if cur=='INTRIGHI': TIPI['imm/%s.webp'%f]=re.search(r'"tipo": "(\w+)"',l).group(1)
 N['imm/sperimentazione.webp']='Sperimentazione'
 N['ix/epico.webp']='Controllo della Spezia'
+N['bl/hag_tech.webp']='Acquisire Tecnologia'
 for cur,id,nome,f,l in sez('dati_bl.gd'):
     if cur=='ABILITA': N['bl/ab_%s.webp'%id]=nome
+    elif cur=='TECH': N['bl/tech_%02d.webp'%int(f)]=nome
     elif f is None: continue
     elif cur=='LEADER': N['bl/leader_%02d.webp'%int(f)]=nome
     else:
         N['bl/%s.webp'%f]=nome
-        if cur in('INTRIGHI','CONTORTI'): TIPI['bl/%s.webp'%f]=re.search(r'"tipo": "(\w+)"',l).group(1)
+        if cur in('INTRIGHI','CONTORTI','INTRIGHI_TECH'): TIPI['bl/%s.webp'%f]=re.search(r'"tipo": "(\w+)"',l).group(1)
 json.dump(N,open('nomi.json','w'),ensure_ascii=False,indent=0); json.dump(TIPI,open('tipi.json','w'))
 print(len(N))

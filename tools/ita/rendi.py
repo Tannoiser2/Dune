@@ -185,6 +185,7 @@ def fai(f,R,M,installa=False):
         if W>=880: vert=[([37,446,62,526],'MAZZO',-90),([839,44,864,180],'SCARTI',90)]
         else: vert=[([32,407,54,481],'MAZZO',-90),([763,47,787,168],'SCARTI',90)]
         if f=='bl/leader_04.webp': vert[1]=([762,80,789,201],'SCARTI',90)
+    if f=='bl/ambasciata.webp': vert=[([18,758,52,1048],'AMBASCIATA IXIANA',90)]
     mask=np.zeros((H,W),np.uint8); cols=[]
     # titolo: cancella tutti i bianchi piccoli nella fascia
     tinfo=None
@@ -214,7 +215,9 @@ def fai(f,R,M,installa=False):
             x0=min(r['b'][0] for r in trig);y0=min(r['b'][1] for r in trig);x1=max(r['b'][2] for r in trig);y1=max(r['b'][3] for r in trig)
             cap=max(r['cap'] for r in trig)
         nr=max(1,round((y1-y0)/(cap*1.25)))
-        if tb.startswith(('imp','tl','sper')):
+        if tb.startswith(('imp','tl','sper')) and tit_box:
+            ex=[x0-3,y0-3,max(x1+3,int(W*0.74)),y1+3]
+        elif tb.startswith(('imp','tl','sper')):
             if x0>W*0.09: x0=int(W*0.06)
             ex=[min(x0-3,int(W*0.04)),y0-3,max(x1+3,int(W*0.74)),y1+3]
         elif tb.startswith('leader'): ex=[x0-3,y0-3,x1+int(cap*0.4),y1+3]

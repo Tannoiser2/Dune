@@ -32,6 +32,11 @@ var mesh_sardaukar: Mesh
 var mesh_maestro: Mesh
 var mat_tabellone: StandardMaterial3D
 var piano_ix: MeshInstance3D
+var piano_amb: MeshInstance3D       # Ambasciata Ixiana del Modulo Tecnologia di Bloodlines
+var con_amb := false
+## Ambasciata Ixiana: angolo, larghezza (frazioni del tabellone) e centri delle tre pile sulla plancia
+const AMB := [1.03, 0.04, 0.17]
+const AMB_PILE := [[0.514, 0.311], [0.514, 0.563], [0.514, 0.828]]
 var piano_tuek: MeshInstance3D
 var con_ix := false
 var tempo := 0.0
@@ -95,6 +100,19 @@ func _ready() -> void:
 	piano_ix.position = p3([DatiIx.PLANCIA[0] + DatiIx.PLANCIA[2] * 0.5, DatiIx.PLANCIA[1] + DatiIx.PLANCIA[2] * 0.508], 0.01)
 	piano_ix.visible = false
 	mondo.add_child(piano_ix)
+	# Ambasciata Ixiana, a destra del tabellone (Modulo Tecnologia senza Ix)
+	piano_amb = MeshInstance3D.new()
+	var pam := PlaneMesh.new()
+	pam.size = Vector2(AMB[2] * LATO, AMB[2] * LATO * 1098.0 / 510.0)
+	piano_amb.mesh = pam
+	var mam := StandardMaterial3D.new()
+	mam.albedo_texture = load("res://assets/img/bl/ambasciata.webp")
+	mam.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mam.albedo_color = Color(0.92, 0.92, 0.92)
+	piano_amb.material_override = mam
+	piano_amb.position = p3([AMB[0] + AMB[2] * 0.5, AMB[1] + AMB[2] * 0.5 * 1098.0 / 510.0], 0.01)
+	piano_amb.visible = false
+	mondo.add_child(piano_amb)
 	# tessera del Sietch di Tuek, sotto il tabellone (solo se un giocatore usa Esmar Tuek)
 	piano_tuek = MeshInstance3D.new()
 	var ptk := PlaneMesh.new()
@@ -406,6 +424,13 @@ func aggiorna(stato: Dictionary) -> void:
 		centro.x = 1.7 if con_ix else 0.0
 		dist = 31.5 if con_ix else 28.5
 		_camera()
+	var amb: bool = S.get("blt", false) and not S.get("ix", false)
+	if amb != con_amb:
+		con_amb = amb
+		piano_amb.visible = amb
+		centro.x = 1.3 if amb else 0.0
+		dist = 30.5 if amb else 28.5
+		_camera()
 	if S.get("tuek", false) != piano_tuek.visible:
 		# con la tessera del Sietch di Tuek l'inquadratura scende un po'
 		piano_tuek.visible = S.get("tuek", false)
@@ -488,6 +513,8 @@ func aggiorna(stato: Dictionary) -> void:
 			_disco(p3(DatiIx.POS_CONSIGLIO[gi] if con_ix else Dati.POS_CONSIGLIO[gi]), col[gi], 0.2, 0.14)
 	if con_ix:
 		_pezzi_ix(G, col)
+	if con_ix or con_amb:
+		_pile_tech()
 	if S.get("bl", false):
 		_pezzi_bl(G, col)
 	# la Voce
@@ -523,7 +550,9 @@ func _pezzi_ix(G: Array, col: Array) -> void:
 	for c in S["cor_luogo"]:
 		if S["cor_luogo"][c] != -1:
 			_corazzata(p3(Dati.POS_BANDIERA[c]) + Vector3(0.1, 0, 0.45), col[S["cor_luogo"][c]])
-	# tessere Tecnologia in cima alle tre pile
+
+## Tessere Tecnologia in cima alle tre pile (plancia di Ix o Ambasciata Ixiana)
+func _pile_tech() -> void:
 	for k in 3:
 		var pila: Array = S["tech_pile"][k]
 		if pila.is_empty():
@@ -531,13 +560,19 @@ func _pezzi_ix(G: Array, col: Array) -> void:
 		var m := MeshInstance3D.new()
 		var q := PlaneMesh.new()
 		q.size = Vector2(2.3, 0.89)
+		if con_amb:
+			var lt: float = AMB[2] * LATO * 0.72
+			q.size = Vector2(lt, lt / 1.5)
 		m.mesh = q
 		var mt := StandardMaterial3D.new()
-		mt.albedo_texture = UI.img(DatiIx.file_tech(pila[0]))
+		mt.albedo_texture = UI.img(Dati.file_tech(pila[0]))
 		mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mt.albedo_color = Color(0.92, 0.92, 0.92)
 		m.material_override = mt
 		m.position = p3(DatiIx.POS_TECH[k], 0.03 + pila.size() * 0.012)
+		if con_amb:
+			var alto: float = AMB[2] * 1098.0 / 510.0
+			m.position = p3([AMB[0] + AMB[2] * AMB_PILE[k][0], AMB[1] + alto * AMB_PILE[k][1]], 0.03 + pila.size() * 0.012)
 		pezzi.add_child(m)
 
 ## Comandante Sardaukar: pedina alta e chiara con la base nel colore di chi lo possiede

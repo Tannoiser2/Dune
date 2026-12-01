@@ -47,7 +47,10 @@ if __name__=='__main__':
     for d in ('ix','imm','bl'):
         fs+=sorted(os.path.relpath(p,B) for p in glob.glob(B+d+'/*.webp'))
     fs=[f for f in fs if 'tabellone' not in f and 'plancia' not in f]
-    with ProcessPoolExecutor(4) as ex: R=dict(ex.map(fai,fs))
+    vecchio=json.load(open('congiunz2.json')) if os.path.exists('congiunz2.json') else {}
+    nuovi=[f for f in fs if f not in vecchio]
+    with ProcessPoolExecutor(4) as ex: R=dict(ex.map(fai,nuovi))
+    vecchio.update(R); R=vecchio
     json.dump(R,open('congiunz2.json','w'))
     n=0
     for f,r in R.items():

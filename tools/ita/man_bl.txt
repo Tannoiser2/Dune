@@ -183,3 +183,76 @@ TB|30,58,425,85
 @328,72,474,87;290,91,474,106 c:9|Usala solo se Esmar Tuek è in gioco.
 3+4+5|Se il Sietch di Tuek non ha spezia bonus, rivela un'altra carta.
 6+7|e tutta la spezia bonus del Sietch di Tuek.
+# bl/tech_00
+0|Quando vinci un Conflitto:
+# bl/tech_01
+0|Il tuo Anello con Sigillo
+1|ha anche queste icone:
+# bl/tech_03
+0+1+2|Per ogni carta Intrigo che peschi o rubi nel tuo turno:
+3|Schierala nel Conflitto.
+# bl/tech_04
+0|Turno di Rivelazione:
+1|Comando
+# bl/tech_05
+0+1|Quando recluti un Comandante Sardaukar:
+-2
+@112,136,210,157 c:15|>Eliminala
+@244,136,336,157 c:15|<e prendi
+3+4|{250}un'altra Abilità dei Comandanti.
+# bl/tech_06
+0|Turno Agente:
+# bl/tech_07
+0+1+2|{250}Reclutare un Comandante Sardaukar (anche quando lo acquisisci)
+-3
+@120,177,228,199 c:15|>ti costa
+@258,177,304,199 c:15|<in meno.
+# bl/tech_08
+0|Turno di Rivelazione:
+# bl/tech_10
+0|Turno di Rivelazione:
+1|Comando
+# bl/tech_14
+0|Le caselle ti costano
+-1
+@183,151,202,170 c:15|o
+@241,151,290,170 c:15|<in meno.
+# bl/tech_15
+0+1+2|Puoi guardare la prima carta del tuo mazzo in qualsiasi momento.
+# bl/tech_16
+0+1+2|{250}I tuoi Intrighi non possono essere rubati, a meno che tu non ne abbia cinque o più.
+# bl/ambasciata
+0|Se hai un seggio nel Gran Consiglio,
+1|>le tessere ti costano
+# bl/hag_tech
+0|ACQUISIRE TECNOLOGIA
+1|Un Rivale acquisisce tessere solo se ha il suo Maestro di Scherma.
+2|Poi rivela un'altra carta.
+# bl/imp_tech
+TB|42,22,252,41
+1+2|Se hai due o più tessere Tecnologia:
+# bl/int_11
+T|
+-0,1
+@72,19,220,35 c:14|<RICERCA SUL
+@20,42,243,58 c:14|CAMPO DI BATTAGLIA
+2+3|Ritira una o due delle tue truppe
+5+6|Se hai tre o più tessere Tecnologia:
+# bl/int_12
+T|
+-0,1
+@113,18,179,34 c:14|<INGEGNERIA
+@58,41,210,57 c:14|RAPIDA
+2+3|Se hai tre o più tessere Tecnologia:
+4|Scegline due:
+# bl/leader_00
+TB|58,30,372,62
+2|PROGETTO SEGRETO
+3|INGEGNERIA INVERSA
+4+5|Inizio partita: guarda l'ultima tessera di ogni pila e mettine una coperta qui.
+-6,8
+@76,514,401,531 c:10|<Ogni volta che puoi acquisire una tessera, puoi
+@76,532,292,549 c:10|<sceglierla. Ti costa
+@318,532,372,549 c:10|<in meno.
+7+9|Elimina una delle tue tessere
+@621,503,670,517 c:8|—O—
