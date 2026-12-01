@@ -5,6 +5,7 @@ from PIL import Image,ImageDraw,ImageFont
 from comune import *
 from rileva import maschere
 TIPI=json.load(open('/home/claude/strumenti/ita/tipi.json'))
+CONG=json.load(open('/home/claude/strumenti/ita/congiunz2.json'))
 B='/home/claude/materiale/orig_en/'; OUT='/home/claude/strumenti/ita/out/'
 FV='/usr/share/fonts/truetype/google-fonts/ofl/montserrat/Montserrat[wght].ttf'
 SS=4
@@ -172,7 +173,18 @@ def fai(f,R,M,installa=False):
                             y0_=min(l[1] for l in lett); y1_=max(l[1]+l[3] for l in lett)
                             bx=[int(a[0]),int(y0_),int(b[0]+b[2]),int(y1_)]
                             if not any(L[0]!='x' and any(abs(q[0]-bx[0])<12 and abs(q[1]-bx[1])<8 for q in L[2]) for L in lavori):
-                                lavori.append(('O','—OPPURE—',[bx],[int(y1_-y0_)],pol_))
+                                lavori.append(('O','—OPPURE—' if len(lett)==2 else '—E—',[bx],[int(y1_-y0_)],pol_))
+    # congiunzioni piccole trovate da congiunz2.py
+    for bx,k,pol_,_t in CONG.get(f,[]):
+        if bx[1]<H*0.11 or (bx[2]-bx[0])<26*W/373: continue
+        if any(not (bx[2]<q[0] or bx[0]>q[2] or bx[3]<q[1] or bx[1]>q[3]) for L in lavori for q in L[2]): continue
+        if any(not (bx[2]<q[0] or bx[0]>q[2] or bx[3]<q[1] or bx[1]>q[3]) for q in [rr['b'] for rr in righe] if False): continue
+        lavori.append(('O','—OPPURE—' if k=='O' else '—E—',[bx],[int((bx[3]-bx[1])*0.85)],pol_))
+    vert=[]
+    if tb.startswith('leader'):
+        if W>=880: vert=[([37,446,62,526],'MAZZO',-90),([839,44,864,180],'SCARTI',90)]
+        else: vert=[([32,407,54,481],'MAZZO',-90),([763,47,787,168],'SCARTI',90)]
+        if f=='bl/leader_04.webp': vert[1]=([762,80,789,201],'SCARTI',90)
     mask=np.zeros((H,W),np.uint8); cols=[]
     # titolo: cancella tutti i bianchi piccoli nella fascia
     tinfo=None
@@ -238,6 +250,9 @@ def fai(f,R,M,installa=False):
             med=statistics.median(cc)
             for k,(t,bx,cp,col,p) in enumerate(fatti):
                 if p==pol_ and t and not (t.isupper() and len(t)>3): fatti[k]=(t,bx,[max(c,int(med*0.93)) if c<med*1.6 else c for c in cp],col,p)
+    vcol=[]
+    for bx,t,ang in vert:
+        md,c=cancella(rgb,MK,bx,'C',marg=1,est=False); mask|=md; vcol.append(c or (215,205,185))
     pul=cv2.inpaint(rgb,mask,3,cv2.INPAINT_TELEA)
     img=Image.fromarray(pul).convert('RGBA')
     sin=tb.startswith('leader')
@@ -252,11 +267,11 @@ def fai(f,R,M,installa=False):
         m=re.match(r'\{(\d+)\}',t)
         if m: mw=int(m.group(1)); t=t[m.end():]
         mai=t.isupper() and len(t)>3
-        if t=='—OPPURE—' and mw is None:
+        if t in ('—OPPURE—','—E—') and mw is None:
             x0,y0,x1,y1=boxes[0]; e=int((x1-x0)*0.5); gg=cv2.cvtColor(rgb,cv2.COLOR_RGB2GRAY)
             lib=float(gg[y0:y1,max(0,x0-e):x0-2].std())<14 and float(gg[y0:y1,x1+2:min(W,x1+e)].std())<14
             mw=(x1-x0)*(1.75 if lib else 1.12); espl=True
-            if not lib: t='—OR—'
+            if not lib and t=='—OPPURE—': t='—O—'
         if al=='c' and len(boxes)==1 and mw is None and not espl:
             x0,y0,x1,y1=boxes[0]; cp=max(8,caps[0]); e=int(cp*1.6)
             gg=cv2.cvtColor(rgb,cv2.COLOR_RGB2GRAY)
@@ -293,6 +308,18 @@ def fai(f,R,M,installa=False):
                 rr=impagina(tt,pxx,600,mw,2)
                 while (len(rr)>2 or max(larg(r,pxx,600) for r in rr)>mw) and pxx>6: pxx*=0.97; rr=impagina(tt,pxx,600,mw,2)
             scrivi(img,rr,cx,cy,pxx,600,col,pxx*1.3)
+    for (bx,t,ang),c in zip(vert,vcol):
+        x0,y0,x1,y1=bx; larg_b=x1-x0; alt_b=y1-y0
+        fz=ImageFont.truetype('/home/claude/dune/assets/font/Cinzel-Regular.ttf' if os.path.exists('/home/claude/dune/assets/font/Cinzel-Regular.ttf') else '/home/claude/dune/assets/font/Cinzel-Bold.ttf',int(larg_b*0.78*SS))
+        sp=larg_b*0.22*SS
+        ws=[fz.getlength(ch) for ch in t]; tot=sum(ws)+sp*(len(t)-1)
+        while tot>alt_b*0.92*SS:
+            fz=ImageFont.truetype(fz.path,int(fz.size*0.95)); ws=[fz.getlength(ch) for ch in t]; sp*=0.95; tot=sum(ws)+sp*(len(t)-1)
+        lay=Image.new('RGBA',(int(tot)+8,int(fz.size*1.3)),(0,0,0,0)); d=ImageDraw.Draw(lay); x=4
+        for ch,w in zip(t,ws): d.text((x,fz.size*1.05),ch,font=fz,fill=tuple(c)+(255,),anchor='ls'); x+=w+sp
+        lay=lay.rotate(ang,expand=True,resample=Image.BICUBIC)
+        lay=lay.resize((max(1,lay.width//SS),max(1,lay.height//SS)),Image.LANCZOS)
+        img.alpha_composite(lay,(int((x0+x1)/2-lay.width/2),int((y0+y1)/2-lay.height/2)))
     if tipo_lab:
         t,cy,cap,colt=tipo_lab; px=cap/0.70
         while larg(t,px,600)>W*0.86: px*=0.97

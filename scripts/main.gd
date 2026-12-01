@@ -32,7 +32,6 @@ var url_stanza := ""
 var qr_dati := ""
 var diario_aperto := false
 var scelte := {"leader": "paul", "diff": "mercenario", "n": 2, "leader_l": ["paul", "leto", "barone", "rabban"], "ix": false, "imm": false, "bl": false, "trag": 10}
-var didascalie := {}
 var dialogo_chiave := ""
 var rng := RandomNumberGenerator.new()
 
@@ -926,17 +925,9 @@ func _anteprima(file: String, bottoni: Array) -> void:
 	v.add_theme_constant_override("separation", 12)
 	centro.add_child(v)
 	var alt: float = min(760.0, size.y - 240.0)
-	if _didascalia(file) != "":
-		alt = min(alt, size.y - 400.0)
 	var c := UI.carta(file, alt, func(): UI.svuota(strato_dialogo); _disegna_dialogo())
 	c.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(c)
-	var did := _didascalia(file)
-	if did != "":
-		var pd := UI.pannello(Color(0.09, 0.07, 0.055), UI.ORO.darkened(0.3), 12)
-		pd.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		pd.add_child(UI.paragrafo(did, 760, 20))
-		v.add_child(pd)
 	for b in bottoni:
 		var bt := UI.bottone(b[0], b[1], 460, 26)
 		bt.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -1144,40 +1135,6 @@ func _menu_telefono(att: Dictionary) -> Dictionary:
 		r["op"].append(o)
 	return r
 
-
-## Testo italiano da mostrare sotto le immagini che nel modulo sono in inglese (carte e tessere di Ix)
-func _didascalia(file: String) -> String:
-	if didascalie.is_empty():
-		for id in DatiIx.IMPERO:
-			didascalie[Dati.file_carta(id)] = DatiIx.testo_carta(id)
-		for id in DatiIx.INTRIGHI:
-			didascalie[Dati.file_intrigo(id)] = DatiIx.testo_carta(id)
-		for id in DatiIx.TECH:
-			didascalie[DatiIx.file_tech(id)] = "%s (costo %d spezia). %s%s" % [DatiIx.TECH[id]["nome"], DatiIx.TECH[id]["costo"],
-				("All'acquisto: %s. " % Motore.testo_fx(DatiIx.TECH[id]["acq"])) if DatiIx.TECH[id].has("acq") else "", DatiIx.TECH[id]["testo"]]
-		for id in DatiIx.LEADER:
-			var l: Dictionary = DatiIx.LEADER[id]
-			didascalie[Dati.file_leader(id)] = "%s. %s: %s Anello, %s: %s" % [l["nome"], l["ab"], l["ab_testo"], l["an"], l["an_testo"]]
-		for id in DatiBl.TESTI:
-			if DatiBl.IMPERO.has(id):
-				didascalie[Dati.file_carta(id)] = DatiBl.testo_carta(id)
-			else:
-				didascalie[Dati.file_intrigo(id)] = DatiBl.testo_carta(id)
-		for id in DatiBl.LEADER:
-			var lb: Dictionary = DatiBl.LEADER[id]
-			didascalie[Dati.file_leader(id)] = "%s. %s: %s Anello, %s: %s" % [lb["nome"], lb["ab"], lb["ab_testo"], lb["an"], lb["an_testo"]]
-		for id in DatiImm.TESTI:
-			if DatiImm.INTRIGHI.has(id):
-				didascalie[Dati.file_intrigo(id)] = DatiImm.testo_carta(id)
-			else:
-				didascalie[Dati.file_carta(id)] = DatiImm.testo_carta(id)
-		didascalie[DatiImm.FILE_FORZE] = "Forze Recuperate. Costo 3 esemplari: 2 truppe oppure avanza sulla pista Tleilaxu. Non lascia mai la Fila Tleilaxu."
-		for id in DatiIx.CONFLITTI:
-			var c: Dictionary = DatiIx.CONFLITTI[id]
-			didascalie[Dati.file_conflitto(id)] = "%s. 1°: %s. 2°: %s. 3°: %s." % [c["nome"], Motore.testo_fx(c["prem"][0]), Motore.testo_fx(c["prem"][1]), Motore.testo_fx(c["prem"][2])]
-	return didascalie.get(file, "")
-
-## Tessere Tecnologia disponibili, tessere del giocatore e Rotta commerciale
 func _finestra_tech() -> void:
 	var S: Dictionary = m.S
 	var centro := _velo()

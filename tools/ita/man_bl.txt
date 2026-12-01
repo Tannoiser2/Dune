@@ -21,6 +21,7 @@
 2|>Se hai ottenuto
 3|o più in questo turno:
 # bl/int_01
+@99,170,166,186 c|—OPPURE—
 1+2|Ritira una delle tue truppe
 # bl/int_03
 1+2+3|Per ogni Fazione in cui hai 2 Influenza (o più):
@@ -35,6 +36,7 @@
 # bl/int_08
 1+2+3+4|Se hai uno o più Comandanti Sardaukar nel Conflitto:
 # bl/leader_01
+@510,539,707,558 c:9|(*Segnalino bonus in una partita a sei)
 @31,82,244,96 c|CASA ATREIDES
 -2,3
 4|MAESTRO DI SPADA DEI GINAZ
@@ -45,6 +47,7 @@
 @209,513,252,533 c:14|<in meno.
 6+8+9+11+12|Puoi prendere l'Agente che hai inviato in questo turno e schierarlo nel Conflitto come unità di forza 2 che non può essere ritirata. Se hai il tuo Maestro di Scherma, ha invece forza 3.
 # bl/leader_02
+@621,503,670,517 c:8|—O—
 1|STRATEGA
 2|MANOVRA FEDAYKIN
 3+5+6+7|Ogni volta che ritiri o perdi un qualsiasi numero di truppe dal Conflitto, avanza il tuo segnalino Tattiche di altrettanti spazi, ottenendo le ricompense man mano che le raggiungi.
@@ -72,6 +75,7 @@ TB|30,58,425,85
 7+8+10+11|Inizio partita: mescola le carte Navigazione e pescane cinque. Scegline quattro da mettere coperte qui sopra, in ordine. Rimetti le altre nella scatola.
 13+15+16|Ogni volta che raggiungi 2 Influenza con una Fazione, gioca la prossima carta Navigazione qui sopra (partendo da sinistra).
 # bl/leader_05
+@621,495,670,508 c:8|—O—
 2|SIETCH DI TUEK
 3|CONTRABBANDARE SPEZIA
 -4,6,7,8,9,11,12

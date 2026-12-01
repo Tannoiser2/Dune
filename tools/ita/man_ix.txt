@@ -109,6 +109,7 @@ T|Ilesa Ecaz
 10|<se ha esattamente un'icona Agente,
 11|<altrimenti,
 # ix/leader_02
+@707,550,764,567 c:9|—O—
 @32,88,256,105 c|CASA VERNIUS
 3|CANNONI LASER PESANTI
 4|TECNOLOGIA IXIANA

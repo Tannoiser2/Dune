@@ -10,6 +10,7 @@
 # imm/imp_05
 2|(Questa carta non ha icone Agente.)
 # imm/imp_06
+@90,457,151,472 c:9|—E—
 3+4|Riprendi in mano questa carta dal gioco.
 # imm/imp_08
 T|Chiavi del Potere

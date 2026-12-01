@@ -469,6 +469,11 @@ func aggiorna(stato: Dictionary) -> void:
 			_cubo(p3([b[0], b[1] - g["infl"][f] * Dati.PASSO_INFLUENZA]) + Vector3(dx, 0, 0), col[gi], 0.24)
 			if S["alleanze"][f] == gi:
 				_disco(p3([b[0] + 0.035, b[1] - 6.6 * Dati.PASSO_INFLUENZA]), col[gi], 0.3, 0.08)
+			# Fiutaveleni di Tessia Vernius, al livello 2 del tracciato finché non viene raggiunto
+			if f in g.get("fiuta", []):
+				var pf := p3([b[0] + 0.03, b[1] - 2 * Dati.PASSO_INFLUENZA])
+				_disco(pf, Color(0.12, 0.1, 0.14), 0.2, 0.07)
+				_disco(pf + Vector3(0, 0.07, 0), col[gi], 0.1, 0.05)
 		if g["tipo"] != "hagal":
 			_disco(p3([Dati.POS_PV0[0], Dati.POS_PV0[1] - min(g["pv"], 12) * Dati.PASSO_PV]) + Vector3(dx * 0.9, 0, 0), col[gi], 0.15, 0.2)
 		var pg := p3(Dati.POS_GUARNIGIONI[gi])
