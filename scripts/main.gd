@@ -24,6 +24,10 @@ var chiesto_remoto := false
 var carta_innesto := -1          # seconda carta della coppia innestata (Immortalità)
 var vista := 0                 # il giocatore di cui si vede la mano
 var tv := false                # tavolo per i telefoni: le mani stanno sui telefoni
+var online := false            # chi ospita una partita online: gioca dal suo schermo, gli altri dal loro
+var ospite := false            # entrato nella partita online di un altro: lo stato arriva da chi ospita
+var mio_uid := ""
+var tieni_finestra := false
 var remoti := {}               # posto (indice giocatore) -> uid del telefono
 var lobby := {}                # uid -> {"nome", "leader"}
 var contatore := 0
@@ -54,6 +58,7 @@ func _ready() -> void:
 	scelte["imm"] = str(par.get("imm", "")) == "1"
 	scelte["bl"] = str(par.get("bl", "")) == "1"
 	scelte["blt"] = scelte["bl"] and str(par.get("blt", "")) == "1"
+	var entra_subito: String = str(par.get("entra", ""))
 	Dati.bl = scelte["bl"]
 	Dati.blt = scelte["blt"]
 	Dati.ix = scelte["ix"]
@@ -66,6 +71,8 @@ func _ready() -> void:
 	strato_dialogo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(strato_dialogo)
 	_menu()
+	if entra_subito != "":
+		_finestra_entra(entra_subito.to_upper())
 
 # ================================================================== struttura del tavolo di gioco
 func _costruisci_gioco() -> void:
@@ -174,9 +181,16 @@ func _menu() -> void:
 	var v := _pagina_menu("I M P E R I U M")
 	m = null
 	tv = false
+	online = false
+	ospite = false
 	v.add_child(UI.bottone("Solitario contro la Casa di Hagal", _menu_solitario, 620, 30))
 	v.add_child(UI.bottone("Partita sullo stesso schermo", _menu_locale, 620, 30))
 	v.add_child(UI.bottone("Tavolo sulla TV con i telefoni", _menu_tv, 620, 30))
+	var ro := HBoxContainer.new()
+	ro.add_theme_constant_override("separation", 12)
+	ro.add_child(UI.bottone("Crea partita online", _menu_online, 304, 26))
+	ro.add_child(UI.bottone("Entra in partita online", _finestra_entra, 304, 26))
+	v.add_child(ro)
 	if rete.carica(CHIAVE) != "":
 		v.add_child(UI.bottone("Riprendi la partita salvata", _riprendi, 620, 30, UI.SABBIA))
 	elif rete.web and not chiesto_remoto:
@@ -358,6 +372,188 @@ func _lobby() -> void:
 	r2.add_child(b)
 	v.add_child(r2)
 
+## Partita online: chi ospita gioca dal suo schermo, gli altri entrano con il codice dal gioco completo o dal telefono
+func _menu_online() -> void:
+	lobby = {}
+	codice_stanza = ""
+	qr_dati = ""
+	if not rete.web:
+		var v := _pagina_menu("Partita online")
+		v.add_child(UI.paragrafo("La partita online funziona nella versione web del gioco (dal browser).", 800, 22))
+		v.add_child(UI.bottone("Indietro", _menu, 220, 26, UI.SABBIA))
+		return
+	online = true
+	rete.avvia("")
+	_lobby_online()
+
+func _lobby_online() -> void:
+	var v := _pagina_menu("Partita online")
+	if codice_stanza == "":
+		v.add_child(UI.testo("Apro la stanza...", 26))
+		v.add_child(UI.bottone("Indietro", func(): rete.chiudi(); _menu(), 220, 26, UI.SABBIA))
+		return
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 30)
+	v.add_child(r)
+	var c := VBoxContainer.new()
+	c.add_theme_constant_override("separation", 8)
+	c.custom_minimum_size.x = 560
+	r.add_child(c)
+	c.add_child(UI.paragrafo("Gli altri giocatori aprono il gioco sul loro computer o tablet, scelgono «Entra in partita online» e scrivono il codice. Chi non ha il gioco aperto può usare questo indirizzo:", 560, 19))
+	c.add_child(UI.testo(codice_stanza, 76, UI.ORO, true))
+	var ind := UI.paragrafo(_url_online(), 560, 16, UI.SABBIA)
+	c.add_child(ind)
+	var nome := LineEdit.new()
+	nome.max_length = 16
+	nome.text = rete.carica("dune_nome")
+	nome.placeholder_text = "Il tuo nome"
+	nome.custom_minimum_size = Vector2(360, 44)
+	nome.add_theme_font_size_override("font_size", 22)
+	nome.text_changed.connect(func(t): rete.salva("dune_nome", t.strip_edges()))
+	c.add_child(nome)
+	c.add_child(UI.testo("Al tavolo: %d" % (lobby.size() + 1), 22, UI.ORO))
+	c.add_child(UI.testo("Tu - %s" % Dati.leader(scelte["leader"])["nome"], 19))
+	for uid in lobby:
+		var led: String = lobby[uid].get("leader", "")
+		c.add_child(UI.testo("%s - %s" % [lobby[uid]["nome"], Dati.leader(led)["nome"] if led != "" else "sceglie il Leader"], 19))
+	var d := VBoxContainer.new()
+	d.add_theme_constant_override("separation", 6)
+	r.add_child(d)
+	d.add_child(UI.testo("Il tuo Leader", 22, UI.ORO))
+	d.add_child(_griglia_leader(scelte["leader"], func(id): scelte["leader"] = id; _lobby_online()))
+	v.add_child(_interruttore_ix(_lobby_online, 168.0, 14))
+	var r2 := HBoxContainer.new()
+	r2.add_theme_constant_override("separation", 14)
+	r2.alignment = BoxContainer.ALIGNMENT_CENTER
+	r2.add_child(UI.bottone("Indietro", func(): rete.chiudi(); _menu(), 220, 26, UI.SABBIA))
+	var b := UI.bottone("Comincia la partita" if not lobby.is_empty() else "Aspetto gli altri giocatori", _avvia_online, 380, 28)
+	b.disabled = lobby.is_empty() or lobby.size() > 3
+	r2.add_child(b)
+	v.add_child(r2)
+
+func _url_online() -> String:
+	return url_stanza.replace("telefono.html?s=", "index.html?entra=") + ("&ix=1" if scelte["ix"] else "") + ("&imm=1" if scelte["imm"] else "") + ("&bl=1" if scelte["bl"] else "") + ("&blt=1" if scelte["bl"] and scelte["blt"] else "")
+
+func _avvia_online() -> void:
+	var mio_nome: String = rete.carica("dune_nome")
+	var g := [{"nome": mio_nome if mio_nome != "" else "Chi ospita", "leader": scelte["leader"]}]
+	remoti = {}
+	var liberi: Array = Dati.ordine_leader().duplicate()
+	liberi.erase(scelte["leader"])
+	for uid in lobby:
+		liberi.erase(lobby[uid].get("leader", ""))
+	liberi.shuffle()
+	var i := 1
+	for uid in lobby:
+		var led: String = lobby[uid].get("leader", "")
+		if led == "" or led == scelte["leader"]:
+			led = liberi.pop_back()
+		g.append({"nome": lobby[uid]["nome"], "leader": led})
+		remoti[i] = uid
+		i += 1
+	tv = false
+	online = true
+	vista = 0
+	_avvia({"modo": "locale", "giocatori": g, "seme": rng.randi(), "ix": scelte["ix"], "imm": scelte["imm"], "bl": scelte["bl"]})
+
+## Entrare nella partita online di un altro: codice della stanza e nome
+func _finestra_entra(codice := "") -> void:
+	if not rete.web:
+		_finestra("Partita online", "La partita online funziona nella versione web del gioco (dal browser).", [["Chiudi", func(): UI.svuota(strato_dialogo)]])
+		return
+	var centro := _velo()
+	var p := UI.pannello(Color(0.09, 0.07, 0.055), UI.ORO.darkened(0.2), 24)
+	centro.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	p.add_child(v)
+	v.add_child(UI.testo("Entra in una partita online", 30, UI.ORO, true))
+	v.add_child(UI.paragrafo("Il codice di 4 lettere è sullo schermo di chi ospita la partita.", 520, 20))
+	var campo := LineEdit.new()
+	campo.max_length = 4
+	campo.text = codice
+	campo.placeholder_text = "Codice"
+	campo.custom_minimum_size = Vector2(520, 60)
+	campo.add_theme_font_size_override("font_size", 34)
+	campo.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(campo)
+	var nome := LineEdit.new()
+	nome.max_length = 16
+	nome.text = rete.carica("dune_nome")
+	nome.placeholder_text = "Il tuo nome"
+	nome.custom_minimum_size = Vector2(520, 52)
+	nome.add_theme_font_size_override("font_size", 26)
+	nome.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(nome)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 16)
+	v.add_child(h)
+	h.add_child(UI.bottone("Entra", func():
+		var c := campo.text.strip_edges().to_upper()
+		var n := nome.text.strip_edges()
+		if c.length() != 4:
+			return
+		if n == "":
+			n = "Giocatore"
+		rete.salva("dune_nome", n)
+		ospite = true
+		m = null
+		UI.svuota(strato_dialogo)
+		var pg := _pagina_menu("Partita online")
+		pg.add_child(UI.testo("Entro nella stanza %s..." % c, 26))
+		rete.entra(c, n), 250, 24))
+	h.add_child(UI.bottone("Annulla", func(): UI.svuota(strato_dialogo), 250, 24, UI.SABBIA))
+	campo.grab_focus() if codice == "" else nome.grab_focus()
+
+## Ospite in attesa che chi ospita cominci: sceglie il Leader
+func _attesa_ospite() -> void:
+	var v := _pagina_menu("Partita online")
+	v.add_child(UI.testo("Sei nella stanza %s" % rete.codice, 30, UI.ORO, true))
+	v.add_child(UI.paragrafo("Scegli il tuo Leader; la partita comincia quando chi ospita la avvia.", 900, 20))
+	var scelto: String = scelte.get("leader_ospite", "")
+	v.add_child(_griglia_leader(scelto, func(id):
+		scelte["leader_ospite"] = id
+		rete.azione("leader", {"id": id})
+		_attesa_ospite()))
+	if scelto != "":
+		var l: Dictionary = Dati.leader(scelto)
+		v.add_child(UI.paragrafo("%s - %s: %s  Anello, %s: %s" % [l["nome"], l["ab"], l["ab_testo"], l["an"], l["an_testo"]], 960, 18))
+	v.add_child(UI.bottone("Esci dalla stanza", func(): rete.chiudi(); _menu(), 300, 24, UI.SABBIA))
+
+## Arriva lo stato da chi ospita: lo si mostra così com'è
+func _stato_ospite(j: String) -> void:
+	var d = JSON.parse_string(j)
+	if not d is Dictionary or not d.has("S"):
+		return
+	var posti: Dictionary = d.get("posti", {})
+	if not posti.has(mio_uid):
+		return
+	var nuovo := m == null
+	m = Motore.da_json(JSON.stringify(d["S"]))
+	contatore = int(d.get("n", 0))
+	remoti = {}
+	for uid in posti:
+		if uid != mio_uid:
+			remoti[int(posti[uid])] = uid
+	# per l'ospite sono "remoti" tutti gli altri posti umani, compreso chi ospita
+	for gi in m.S["G"].size():
+		if gi != int(posti[mio_uid]) and m.S["G"][gi]["tipo"] == "umano" and not remoti.has(gi):
+			remoti[gi] = "ospite"
+	vista = int(posti[mio_uid])
+	carta_scelta = -1
+	carta_innesto = -1
+	if nuovo:
+		strato_menu.visible = false
+		UI.svuota(strato_menu)
+		strato_gioco.visible = true
+		tavolo.offset_bottom = -ALT_MANO
+		pannello_giu.offset_top = -ALT_MANO
+		tavolo.imposta_2d(false)
+	# una finestra aperta dal giocatore (Tecnologia, Leader...) resta aperta, a meno che tocchi a lui scegliere
+	tieni_finestra = strato_dialogo.get_child_count() > 0 and not (m.S["attesa"] != null and m.S["attesa"]["tipo"] == "scelta" and _locale(m.S["attesa"]["g"]))
+	_ridisegna()
+	tieni_finestra = false
+
 func _avvia_tv() -> void:
 	var g := []
 	remoti = {}
@@ -391,20 +587,32 @@ func _evento_rete(e: Dictionary) -> void:
 			url_stanza = e.get("url", "")
 			qr_dati = rete.qr(url_stanza)
 			if m == null:
-				_lobby()
+				_lobby_online() if online else _lobby()
 			else:
 				_pubblica()
+		"dentro":
+			mio_uid = e.get("uid", "")
+			if m == null:
+				_attesa_ospite()
+		"stato":
+			if ospite:
+				_stato_ospite(str(e.get("j", "")))
+		"errore":
+			if ospite and m == null:
+				var pg := _pagina_menu("Partita online")
+				pg.add_child(UI.paragrafo("Non riesco a entrare: %s." % str(e.get("msg", "")), 800, 22))
+				pg.add_child(UI.bottone("Indietro", _menu, 220, 26, UI.SABBIA))
 		"entra":
 			if m == null:
 				if not lobby.has(e["uid"]):
 					lobby[e["uid"]] = {"nome": e.get("nome", "Giocatore"), "leader": ""}
 				else:
 					lobby[e["uid"]]["nome"] = e.get("nome", "Giocatore")
-				_lobby()
+				_lobby_online() if online else _lobby()
 		"esce":
 			if m == null and lobby.has(e["uid"]):
 				lobby.erase(e["uid"])
-				_lobby()
+				_lobby_online() if online else _lobby()
 		"azione":
 			_azione_remota(e)
 		"salvataggio":
@@ -427,7 +635,7 @@ func _azione_remota(e: Dictionary) -> void:
 	if e.get("k", "") == "leader":
 		if m == null and lobby.has(uid) and Dati.leader_esiste(p.get("id", "")):
 			lobby[uid]["leader"] = p["id"]
-			_lobby()
+			_lobby_online() if online else _lobby()
 		return
 	if m == null or m.S["attesa"] == null:
 		return
@@ -462,12 +670,15 @@ func _riprendi() -> void:
 	Dati.ix = m.S.get("ix", false)
 	Dati.imm = m.S.get("imm", false)
 	Dati.bl = m.S.get("bl", false)
+	Dati.blt = m.S.get("blt", false)
 	Dati.tuek = m.S.get("tuek", false)
 	tv = d.get("tv", false)
+	online = d.get("online", false)
+	ospite = false
 	remoti = {}
 	for k in d.get("remoti", {}):
 		remoti[int(k)] = d["remoti"][k]
-	if tv and rete.web:
+	if (tv or online) and rete.web:
 		rete.avvia(d.get("codice", ""))
 	_entra_in_gioco()
 
@@ -488,7 +699,9 @@ func _salva() -> void:
 	var r := {}
 	for k in remoti:
 		r[str(k)] = remoti[k]
-	var j := JSON.stringify({"S": m.S, "tv": tv, "remoti": r, "codice": codice_stanza, "cs": codice_salva})
+	if ospite:
+		return
+	var j := JSON.stringify({"S": m.S, "tv": tv, "online": online, "remoti": r, "codice": codice_stanza, "cs": codice_salva})
 	rete.salva(CHIAVE, j)
 	rete.salva_remoto(j)
 	if codice_salva != "":
@@ -519,6 +732,8 @@ func _turno_rivale_tra_poco(quando: int) -> void:
 			_dopo_mossa())
 
 func _locale(gi: int) -> bool:
+	if ospite:
+		return gi == vista
 	return gi >= 0 and m.S["G"][gi]["tipo"] == "umano" and not remoti.has(gi)
 
 # ------------------------------------------------------------------ disegno
@@ -540,7 +755,8 @@ func _ridisegna() -> void:
 	_disegna_fila()
 	_disegna_destra()
 	_disegna_mano()
-	_disegna_dialogo()
+	if not tieni_finestra:
+		_disegna_dialogo()
 
 func _disegna_fila() -> void:
 	UI.svuota(box_fila)
@@ -747,6 +963,10 @@ func _mostra_leader() -> void:
 		_anteprima(Dati.file_leader(m.S["G"][vista]["leader"]), [])
 
 func _chiedi_menu() -> void:
+	if ospite:
+		_finestra("Uscire dalla partita online?", "Chi ospita può continuare la partita; puoi rientrare con lo stesso codice finché la stanza è aperta.", [
+			["Esci", func(): rete.chiudi(); _menu()], ["Continua a giocare", func(): UI.svuota(strato_dialogo); _disegna_dialogo()]])
+		return
 	_finestra("Tornare al menu?", "La partita resta salvata: puoi riprenderla dal menu." + ("\nPer riprenderla da un altro dispositivo usa il codice %s." % codice_salva if codice_salva != "" and rete.web else ""), [
 		["Torna al menu", func(): rete.chiudi(); _menu()], ["Continua a giocare", func(): UI.svuota(strato_dialogo); _disegna_dialogo()]])
 
@@ -763,7 +983,7 @@ func _disegna_mano() -> void:
 	if att["tipo"] == "fine":
 		msg = "La partita è finita."
 	elif not tocca_a_me:
-		msg = ("Tocca a %s." if att["tipo"] == "rivale" else "In attesa di %s (dal telefono).") % m.nome(att["g"])
+		msg = ("Tocca a %s." if att["tipo"] == "rivale" or online or ospite else "In attesa di %s (dal telefono).") % m.nome(att["g"])
 	if vista < 0:
 		lab_messaggio.text = msg
 		return
@@ -916,6 +1136,11 @@ func _casella(c: String) -> void:
 
 func _fai(a: Dictionary) -> void:
 	UI.svuota(strato_dialogo)
+	if ospite:
+		# la mossa la fa chi ospita: qui si manda e si aspetta il nuovo stato
+		rete.azione("mossa", {"n": contatore, "a": a})
+		lab_messaggio.text = "Mossa inviata..."
+		return
 	if m.fai(a):
 		_dopo_mossa()
 	else:
@@ -994,13 +1219,16 @@ func _disegna_dialogo() -> void:
 		if o.has("carta") or o.has("intrigo") or o.has("tech"):
 			con_carte = true
 	if con_carte:
-		var sc := ScrollContainer.new()
-		sc.custom_minimum_size = Vector2(min(1100.0, 190.0 * op.size() + 20), 330)
-		sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		v.add_child(sc)
-		var h := HBoxContainer.new()
-		h.add_theme_constant_override("separation", 10)
-		sc.add_child(h)
+		# le opzioni vanno a capo invece di scorrere: tutto resta nella finestra
+		var tot := 0.0
+		for o in op:
+			tot += (300.0 if o.has("tech") else 190.0)
+		var h := HFlowContainer.new()
+		h.add_theme_constant_override("h_separation", 10)
+		h.add_theme_constant_override("v_separation", 10)
+		h.alignment = FlowContainer.ALIGNMENT_CENTER
+		h.custom_minimum_size.x = min(tot, get_viewport_rect().size.x * 0.86)
+		v.add_child(h)
 		for i in op.size():
 			var o: Dictionary = op[i]
 			var col := VBoxContainer.new()
@@ -1053,7 +1281,7 @@ func _f(percorso: String) -> String:
 	return percorso.replace("res://assets/", "")
 
 func _pubblica() -> void:
-	if not tv or m == null or codice_stanza == "":
+	if not (tv or online) or ospite or m == null or codice_stanza == "":
 		return
 	var S: Dictionary = m.S
 	var att = S["attesa"]
@@ -1086,6 +1314,15 @@ func _pubblica() -> void:
 			d["att"] = _menu_telefono(att)
 		else:
 			d["att"] = {"tipo": "aspetta", "chi": m.nome(att["g"])}
+	if online:
+		# gli ospiti con il gioco completo ricevono lo stato intero (con il diario accorciato)
+		var copia: Dictionary = S.duplicate()
+		copia["log"] = S["log"].slice(max(0, S["log"].size() - 40))
+		d["S"] = copia
+		var posti := {}
+		for gi in remoti:
+			posti[remoti[gi]] = gi
+		d["posti"] = posti
 	rete.stato(d)
 
 ## Le scelte possibili, già pronte da mostrare sul telefono di chi deve decidere
