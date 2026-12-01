@@ -199,7 +199,7 @@ func _menu() -> void:
 	if rete.web:
 		v.add_child(UI.bottone("Riprendi con il codice di un altro dispositivo", _finestra_codice, 620, 24, UI.SABBIA))
 	v.add_child(UI.bottone("Come si gioca", _aiuto, 620, 30, UI.SABBIA))
-	var nota := UI.paragrafo("Versione digitale non ufficiale del gioco base, con il materiale dell'edizione italiana.", 620, 18, UI.GRIGIO)
+	var nota := UI.paragrafo("Versione digitale non ufficiale di Dune: Imperium e delle sue espansioni, con il materiale dell'edizione italiana.", 620, 18, UI.GRIGIO)
 	nota.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(nota)
 
