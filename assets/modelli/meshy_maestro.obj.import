@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bp5fnar707nkr"
+path="res://.godot/imported/meshy_maestro.obj-42acc422751f66da0a5916fe4156a30b.mesh"
+
+[deps]
+
+files=["res://.godot/imported/meshy_maestro.obj-42acc422751f66da0a5916fe4156a30b.mesh"]
+
+source_file="res://assets/modelli/meshy_maestro.obj"
+dest_files=["res://.godot/imported/meshy_maestro.obj-42acc422751f66da0a5916fe4156a30b.mesh", "res://.godot/imported/meshy_maestro.obj-42acc422751f66da0a5916fe4156a30b.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

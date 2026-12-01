@@ -113,6 +113,25 @@ func _giro() -> void:
 	await scatta("j_bl_partita")
 	main._finestra_sardaukar()
 	await scatta("k_bl_sardaukar")
+	UI.svuota(main.strato_dialogo)
+	for gi in m.S["G"].size():
+		var gg: Dictionary = m.S["G"][gi]
+		gg["cor_guarn"] = 1
+		gg["cor_conf"] = 1
+		gg["sard_guarn"] = 1
+		gg["sard_conf"] = 1
+		gg["conf"] = 3
+		gg["maestro"] = true
+		gg["agenti"] = 1
+	main._ridisegna()
+	var vecchio: Vector3 = main.tavolo.centro
+	main.tavolo.centro = Tavolo.p3(Dati.POS_CONFLITTO)
+	main.tavolo.dist = 8.5
+	main.tavolo._camera()
+	await scatta("p_miniature")
+	main.tavolo.centro = vecchio
+	main.tavolo.dist = 31.0
+	main.tavolo._camera()
 	main._avvia({"modo": "solitario", "giocatori": [{"nome": "Tu", "leader": "duncan"}], "rivali": ["piter_bl", "tuek"], "difficolta": "mercenario", "seme": 52, "bl": true})
 	main._dopo_mossa()
 	await scatta("l_bl_solo")

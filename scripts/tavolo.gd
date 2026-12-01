@@ -27,6 +27,9 @@ var ultimo_agente := ""
 var mesh_agente: Mesh
 var mesh_mentat: Mesh
 var mesh_soldato: Mesh
+var mesh_corazzata: Mesh
+var mesh_sardaukar: Mesh
+var mesh_maestro: Mesh
 var mat_tabellone: StandardMaterial3D
 var piano_ix: MeshInstance3D
 var piano_tuek: MeshInstance3D
@@ -127,6 +130,9 @@ func _ready() -> void:
 	mesh_agente = load("res://assets/modelli/meshy_agente.obj")
 	mesh_mentat = load("res://assets/modelli/meshy_mentat.obj")
 	mesh_soldato = load("res://assets/modelli/meshy_soldato.obj")
+	mesh_corazzata = load("res://assets/modelli/meshy_corazzata.obj")
+	mesh_sardaukar = load("res://assets/modelli/meshy_sardaukar.obj")
+	mesh_maestro = load("res://assets/modelli/meshy_maestro.obj")
 	_camera()
 
 func _mat(c: Color, ruv := 0.75) -> StandardMaterial3D:
@@ -367,11 +373,23 @@ func aggiorna(stato: Dictionary) -> void:
 		var l: Array = S["caselle"][c]
 		for k in l.size():
 			var m := MeshInstance3D.new()
-			m.mesh = mesh_agente
+			# con tutti e tre gli Agenti sul tabellone, l'ultimo inviato è il Maestro di Scherma
+			var gk: Dictionary = G[l[k]]
+			var scherma: bool = gk.get("maestro", false) and int(gk.get("agenti", 1)) == 0 and str(gk.get("ultima_casella", "")) == c
+			m.mesh = mesh_maestro if scherma else mesh_agente
 			m.material_override = _mat(col[l[k]], 0.45)
-			m.scale = Vector3(1.05, 1.05, 1.05)
+			m.scale = Vector3(1.45, 1.45, 1.45) if scherma else Vector3(1.05, 1.05, 1.05)
 			m.position = p3(Dati.casella(c)["pos"]) + Vector3((k - (l.size() - 1) * 0.5) * 0.7, 0, 0.05)
 			pezzi.add_child(m)
+	# il Maestro di Scherma non ancora inviato aspetta accanto alla guarnigione
+	for gi in G.size():
+		if G[gi].get("maestro", false) and int(G[gi].get("agenti", 0)) > 0 and G[gi]["tipo"] != "hagal":
+			var ms := MeshInstance3D.new()
+			ms.mesh = mesh_maestro
+			ms.material_override = _mat(col[gi], 0.45)
+			ms.scale = Vector3(1.45, 1.45, 1.45)
+			ms.position = p3(Dati.POS_GUARNIGIONI[gi]) + Vector3(-1.35, 0, 0.15)
+			pezzi.add_child(ms)
 	# Mentat sulla sua casella finché nessuno lo prende
 	if S["mentat"] == -1:
 		var m := MeshInstance3D.new()
@@ -434,20 +452,11 @@ func aggiorna(stato: Dictionary) -> void:
 ## Corazzata: scafo allungato nel colore del giocatore
 func _corazzata(pos: Vector3, c: Color) -> void:
 	var m := MeshInstance3D.new()
-	var b := PrismMesh.new()
-	b.size = Vector3(0.34, 0.95, 0.26)
-	m.mesh = b
-	m.material_override = _mat(c.darkened(0.15), 0.35)
-	m.rotation_degrees = Vector3(90, 0, 90)
-	m.position = pos + Vector3(0, 0.2, 0)
+	m.mesh = mesh_corazzata
+	m.material_override = _mat(c.darkened(0.1), 0.4)
+	m.scale = Vector3(1.15, 1.15, 1.15)
+	m.position = pos + Vector3(0, 0.06, 0)
 	pezzi.add_child(m)
-	var t := MeshInstance3D.new()
-	var tb := BoxMesh.new()
-	tb.size = Vector3(0.3, 0.14, 0.16)
-	t.mesh = tb
-	t.material_override = _mat(c.lightened(0.2), 0.35)
-	t.position = pos + Vector3(-0.18, 0.4, 0)
-	pezzi.add_child(t)
 
 func _pezzi_ix(G: Array, col: Array) -> void:
 	for gi in G.size():
@@ -488,16 +497,12 @@ func _pezzi_ix(G: Array, col: Array) -> void:
 
 ## Comandante Sardaukar: pedina alta e chiara con la base nel colore di chi lo possiede
 func _comandante(pos: Vector3, c: Color) -> void:
-	_disco(pos, c, 0.2, 0.08)
+	_disco(pos, c, 0.24, 0.06)
 	var m := MeshInstance3D.new()
-	var b := CylinderMesh.new()
-	b.top_radius = 0.07
-	b.bottom_radius = 0.15
-	b.height = 0.62
-	b.radial_segments = 6
-	m.mesh = b
-	m.material_override = _mat(Color(0.86, 0.84, 0.8), 0.45)
-	m.position = pos + Vector3(0, 0.39, 0)
+	m.mesh = mesh_sardaukar
+	m.material_override = _mat(Color(0.7, 0.68, 0.63).lerp(c, 0.2), 0.5)
+	m.scale = Vector3(0.95, 0.95, 0.95)
+	m.position = pos + Vector3(0, 0.06, 0)
 	pezzi.add_child(m)
 
 func _pezzi_bl(G: Array, col: Array) -> void:
