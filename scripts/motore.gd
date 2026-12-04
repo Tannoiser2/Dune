@@ -440,7 +440,7 @@ static func testo_uno(f: Array) -> String:
 		"uncini": return "Uncini da Creatore"
 		"contratto": return "1 contratto" if Dati.choam else "2 solari"
 		"richiama_agente": return "richiama 1 Agente"
-		"seggio": return "seggio nell'Alto Consiglio"
+		"seggio": return "seggio nel Gran Consiglio"
 		"schiera_g": return "schiera fino a %d truppe" % f[1]
 		"px": return testo_fx(f[2])
 		"se": return testo_fx(f[2])

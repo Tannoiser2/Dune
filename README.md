@@ -30,7 +30,16 @@ Dal menu si sceglie anche il traguardo: 10 Punti Vittoria, 11 (variante dei soli
 
 La partita si riprende dal menu sullo stesso browser, oppure da un altro dispositivo con il codice di 6 lettere mostrato nella finestra Menu (salvataggio in `dune/campagne`).
 
+## Uprising
+
+Dal menu (o con `?up=1` nell'indirizzo) si sceglie *Dune: Imperium – Uprising*, con il suo tabellone, le sue carte e i suoi Leader, tutto in italiano. Stesse modalità: solitario contro due Rivali (mazzo Hagal di Uprising, quattro difficoltà), stesso schermo, TV con i telefoni e partita online.
+
+- Spie e posti di osservazione (infiltrarsi, raccogliere informazioni), vermi delle sabbie con gli Uncini e il Muro Scudo, Gran Consiglio, Maestro di Scherma.
+- Icone di battaglia e Obiettivi: due carte con la stessa icona danno 1 Punto Vittoria.
+- Modulo CHOAM facoltativo (`?choam=1`): contratti, carte CHOAM e Shaddam Corrino IV.
+- Le regole stanno in `scripts/motore_up.gd` (estende `motore.gd`), i dati in `scripts/dati_up.gd`; `tests/sim_up.gd` gioca partite automatiche.
+- La grafica italiana si rifà dagli originali inglesi con `tools/ita/up_ita.py` (carte), `tab_ita.py` (tabellone), `dorsi_ita.py` (dorsi) e `aiuto_up.py` (scheda Come si gioca); traduzioni in `man_up.txt` e `up_trad.txt`.
+
 ## Da fare
 
 - Le 6 tessere del Modulo Tecnologia che richiedono spie, contratti o carte di Uprising.
-- Uprising.

@@ -163,7 +163,7 @@ func _pagina_menu(titolo: String) -> VBoxContainer:
 	fondo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	fondo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	fondo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	fondo.modulate = Color(0.32, 0.27, 0.22)
+	fondo.modulate = Color(0.22, 0.19, 0.16) if scelte["gioco"] == "up" else Color(0.32, 0.27, 0.22)
 	strato_menu.add_child(fondo)
 	var centro := CenterContainer.new()
 	centro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -229,7 +229,7 @@ func _menu() -> void:
 	v.add_child(nota)
 
 func _aiuto() -> void:
-	_anteprima("res://assets/img/segnalini/aiuto.webp", [])
+	_anteprima("res://assets/img/up/aiuto.webp" if scelte["gioco"] == "up" else "res://assets/img/segnalini/aiuto.webp", [])
 
 ## Riga con i pulsanti che accendono o spengono le espansioni; rifà la pagina del menu
 func _interruttore_ix(rifai: Callable, larg := 270.0, px := 19) -> HBoxContainer:
@@ -1135,7 +1135,7 @@ func _finestra_vinti() -> void:
 		var r := HBoxContainer.new()
 		r.add_theme_constant_override("separation", 8)
 		var n := UI.testo(g["nome"], 20, Dati.COL_GIOCATORE[g["colore"]].lightened(0.45), true)
-		n.custom_minimum_size.x = 210
+		n.custom_minimum_size.x = 270
 		n.clip_text = true
 		r.add_child(n)
 		for vv in g["vinti"]:
@@ -1167,7 +1167,7 @@ func _finestra_contratti() -> void:
 		var r := HBoxContainer.new()
 		r.add_theme_constant_override("separation", 8)
 		var n := UI.testo(g["nome"], 20, Dati.COL_GIOCATORE[g["colore"]].lightened(0.45), true)
-		n.custom_minimum_size.x = 210
+		n.custom_minimum_size.x = 270
 		n.clip_text = true
 		r.add_child(n)
 		for id in g["contratti"]:

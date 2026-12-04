@@ -1,0 +1,271 @@
+# unswervingLoyalty
+6|>{300}Legame Fremen:
+7|<puoi schierare o
+8|ritirare una delle tue truppe.
+# reliableInformant
+@198,766,244,796 s:20|su
+# doubleAgent
+@128,716,640,760 s:18|<sulla casella dove hai inviato
+@159,766,569,800 s:18|un Agente in questo turno.
+6+7|Puoi piazzarla anche sullo stesso posto della Spia di un altro giocatore.
+# thumper
+2+3|Raddoppia la spezia bonus
+4+5|che raccogli con questo Agente.
+# paracompass
+2+3|Se hai un seggio nel Gran Consiglio:
+@150,925,445,996 c:24|Se hai anche un Maestro di Scherma:
+# sardaukarCoordination
+6|<{575}per ogni carta Imperatore rivelata
+7|(compresa questa).
+# theBeastSpoils
+TB|14,12,560,60
+# guildEnvoy
+6+7|Se scarti una carta Gilda Spaziale:
+# leadership
+@129,928,669,960 c:21|<per ogni altra carta rivelata che
+@95,970,446,1003 c:21|>fornisce una o più
+@500,970,690,1000 c:21|<in questo turno.
+# subversiveAdvisor
+!535,797,656,833 s
+1+3+2+4+5|Se in questo turno hai inviato un Agente su una casella di una Fazione, ottieni 2 Influenza invece di 1 ed elimina questa carta.
+# strikeFleet
+1+2+3|>Se in questo turno hai richiamato una Spia
+# trecherousManeuver
+2|Elimina questa carta e una carta Imperatore
+3|>dalla tua mano
+4|<Ottieni 2
+5|Influenza invece di 1.
+# stilgarTheDevoted
+4|<per ogni carta Fremen che hai
+5|in gioco (compresa questa).
+# corrinthCity
+4+5|Prendi il tuo seggio nel Gran Consiglio (se non l'hai già).
+# inHighPlaces
+4+5|Se hai un'altra carta Bene Gesserit in gioco:
+# interstellarTrade
+3+4|<per ogni contratto completato.
+# deliveryAgreement
+5+6|<Se hai completato quattro o più contratti:
+7|<Elimina questa carta
+# priorityContracts
+3+4|<Se hai completato quattro o più contratti:
+5|<Elimina questa carta
+# junctionHeadquarters
+4|>Alleanza
+# chaniCleverTactician
+3+4|Se hai tre o più unità nel Conflitto:
+5+6|Ritira due delle tue truppe:
+7|>Legame Fremen
+# makerKeeper
+@268,730,453,768 s:24|>2 Influenza
+# hiddenMissive
+@236,758,412,793 s:23|>2 Influenza
+# branchingPath
+@168,764,300,797 s:22|>Alleanza
+# spacingGuildFavor
+@198,936,326,966 c:22|—E—
+# undercoverAsset
+@278,920,380,954 c:22|{160}—OPPURE—
+# theSpiceMustFlow
+!440,40,532,88 s
+# desertPower
+@192,922,296,952 c:22|{160}—OPPURE—
+# overthrow
+@90,763,639,795 s:22|Ottieni 2 Influenza invece di 1.
+!630,768,670,798 s
+# imperialSpymaster
+!89,760,610,802 s
+@89,748,580,778 s:22|Se in questo turno hai
+@89,782,580,812 s:22|richiamato una Spia:
+# i_crysknife
+2|Gira una tua carta
+3|Conflitto
+@314,405,358,436 c:30|o
+4|scoperta
+# i_desertMouse
+2|Gira una tua carta
+3|Conflitto
+@314,405,358,436 c:30|o
+4|scoperta
+# i_impress
+1|Acquisisci una carta
+2|>{175}di costo
+3|<{150}o meno.
+# i_inspireAwe
+1|Acquisisci una carta
+2|>{175}di costo
+3|<{150}o meno.
+# i_manipulate
+1+2+3+4+5+6|Rimuovi e sostituisci una carta della Fila dell'Impero. Nel tuo turno di Rivelazione di questo round, puoi acquisire la carta rimossa
+7|>{180}pagando
+8|<{140}in meno.
+# i_ornithopter
+2|Gira una tua carta
+3|Conflitto
+@314,405,358,436 c:30|o
+4|scoperta
+# i_shadowAlliance
+!100,388,415,424 c
+1+2+3+4|Se hai almeno 4 Influenza in una Fazione in cui un avversario ha l'Alleanza:
+# i_specialMission
+@214,210,268,248 c:30|su
+# h_acceptContractAndShipping1
+@25,25,362,66 c:32|<Accettare Contratto
+@386,25,600,66 c:32|<Spedizioni
+1|0-1 Influenza:
+# h_acceptContractAndShipping2
+@25,25,362,66 c:32|<Accettare Contratto
+@386,25,600,66 c:32|<Spedizioni
+1|0-1 Influenza:
+# h_deliverSuppliesAndHeighliner
+@25,24,362,66 c:31|<Consegnare Rifornimenti
+@386,24,630,66 c:31|<Transatlantico
+# h_churn
+1+2+3|<Elimina e sostituisci la prima e la seconda carta della Fila dell'Impero, poi pesca un'altra carta.
+# h_deepDesert
+1+2+3|Se il Deserto Profondo non ha spezia bonus, rivela un'altra carta.
+# h_sietchTabr
+-0
+1|Se questo Rivale non
+2|>ha
+3|<{150}2+ Influenza,
+4|rivela un'altra carta.
+# h_haggaBasinAndImperialBasin
+0|<Bacino di Hagga
+1|<Bacino Imperiale
+2+3+4|<Invia un Agente sulla casella con più spezia bonus (il Bacino di Hagga in caso di parità). Se nessuna delle due ha spezia bonus, rivela un'altra carta.
+# h_placeSpyBlue
+2+3|<Piazza una Spia sul posto di osservazione libero più a destra. Poi rivela un'altra carta.
+# h_placeSpyGreen
+2+3|<Piazza una Spia sul posto di osservazione libero più a destra. Poi rivela un'altra carta.
+# h_placeSpyYellow
+2+3+4|<Se il posto di osservazione CHOAM è libero, piazza lì una Spia. Altrimenti piazza una Spia sul posto di osservazione libero più a destra. Poi rivela un'altra carta.
+# h_reshuffle
+0|<RIMESCOLA
+1+2+3+4|Mescola tutte le carte della Casa Hagal per formare un nuovo mazzo. Poi rivela un'altra carta.
+# h_arrakeen
+-0
+# h_sardaukar
+-0
+# h_fremkit
+-0
+# h_placeSpyBlue
+0|<{420}Piazza una Spia
+@362,122,414,158 c:24|su
+# h_placeSpyGreen
+0|<{420}Piazza una Spia
+@362,122,414,158 c:24|su
+# h_placeSpyYellow
+0|<{420}Piazza una Spia
+@362,122,414,158 c:24|su
+# r_amberMetulli
+NOAUTO
+@50,306,450,331 c:17|Lady Amber non segna punti.
+@50,333,450,358 c:17|Ottenuto il Maestro di Scherma,
+@50,361,450,386 c:17|smette di raccogliere risorse.
+# r_glossuRabban
+NOAUTO
+@50,306,450,331 c:17|La Bestia non segna punti.
+@50,333,450,358 c:17|Ottenuto il Maestro di Scherma,
+@50,361,450,386 c:17|smette di raccogliere risorse.
+@183,449,256,475 c:15|—O—
+10|<se la Bestia
+11|<ha un'Alleanza.
+12|<Ottieni un'Alleanza,
+13|se possibile.
+# l_amber
+NOAUTO
+3|<CASATA
+5|<{440}ESPLORATORI DEL DESERTO
+6|<{400}RIEMPIRE I FORZIERI
+7|>{260}Se hai un'Alleanza:
+8+9|<Turno di Rivelazione: puoi ritirare una delle tue truppe.
+# l_feyd
+NOAUTO
+3|<CASATA
+6|<{440}FORZA SUBDOLA
+7|<{400}ADDESTRAMENTO PERSONALE
+!236,714,264,746 c
+@108,714,240,744 c:18|<Rivelazione:
+9+10+11|<Muovi la tua pedina Feyd di uno spazio a destra sulla pista di Addestramento e ottieni la ricompensa del nuovo spazio.
+# l_gurney
+NOAUTO
+2|<CASATA
+4|<{440}SEMPRE SORRIDENTE
+5|<{400}MAESTRO D'ARMI
+6|<Turno di Rivelazione: se hai
+7|<{300}o più di forza nel
+@110,716,300,743 c:19|<Conflitto:
+9|<{300}(*10 in una partita a 6 giocatori)
+# l_irulan
+NOAUTO
+@43,49,312,80 c:24|<PRINCIPESSA
+2|<CASATA
+4|<{440}DIRITTO DI NASCITA IMPERIALE
+5|<{400}L'INTUITO DELLA CRONISTA
+6|<{430}Puoi scegliere: acquisisci una carta di
+@686,689,744,712 c:16|<costo
+@787,689,930,712 c:16|<in mano
+@934,689,1003,712 c:16|—O—
+@1007,689,1125,712 c:16|<elimina una
+12|<carta dalla mano. Se ha un costo di
+13|<{90}o più:
+7|Quando raggiungi
+@192,714,370,745 c:20|<2 Influenza
+# l_jessica
+NOAUTO
+2|<CASATA
+4|<{440}ALTRE MEMORIE
+5|<{400}AGONIA DELLA SPEZIA
+@109,661,437,689 c:16|<Quando invii un Agente su una
+@497,661,600,689 c:16|<{110}casella
+8+10+12|<puoi riportare tutte le tue memorie nella tua riserva, pescando una carta per ciascuna. Poi gira questo Leader.
+7|<e sposta una truppa dalla
+9+11|<tua riserva all'area Bene Gesserit del tabellone. Ora è una memoria.
+# l_jessica2
+NOAUTO
+@40,47,540,78 c:27|<REVERENDA MADRE
+@39,108,168,133 c:19|<CASATA
+5|<{440}REVERENDA MADRE
+6|<{400}ACQUA DELLA VITA
+7|<Una volta per turno, se invii un Agente
+8|<{235}su una casella
+@403,684,435,710 c:18|o
+!494,682,570,710 c
+10|<puoi spendere
+11|<{150}per ripeterne
+12|<gli effetti stampati sulla casella.
+# l_margot
+NOAUTO
+3|<CASATA
+5|<{440}LEALTÀ
+6|<{400}INFORMATRICE DI ARRAKIS
+7|Quando raggiungi
+@192,714,370,742 c:20|<2 Influenza
+@875,698,915,726 c:20|su
+# l_muaddib
+NOAUTO
+1|<CASATA
+3|<{440}NEMICO IMPREVEDIBILE
+4|<{400}APRIRE LA VIA
+5+6+7|<Turno di Rivelazione: se hai uno o più vermi delle sabbie nel Conflitto:
+# l_shaddam
+NOAUTO
+2|<CASATA
+5|<{440}COMANDANTE SARDAUKAR
+6|<{400}IMPERATORE DELL'UNIVERSO CONOSCIUTO
+7+9|<Non puoi schierare unità nel Conflitto in questo turno.
+8+10+11|<Metti da parte entrambi i contratti Sardaukar. Solo tu puoi acquisirli durante la partita.
+# l_staban
+NOAUTO
+2|<{440}ALLEATI LIMITATI
+3|<{400}RETE INVISIBILE
+4+5|<Cominci la partita senza Diplomazia nel mazzo.
+6|<{440}CONTRABBANDARE SPEZIA
+8+9+11+13|<Quando un altro giocatore invia un Agente su una casella Creatore che stai spiando:
+7|<{170}Se piazzata su...
+# c_acquisto
+0|<ACQUISISCI
+1|<{430}La Spezia Deve Scorrere
+# c_forniture
+0|<{520}CONSEGNARE RIFORNIMENTI

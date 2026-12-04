@@ -1,0 +1,109 @@
+# Uprising: frasi inglesi -> italiano (la parte sinistra si normalizza: minuscole, senza punteggiatura)
+EMPEROR|<IMPERATORE
+SPACING GUILD|<GILDA SPAZIALE
+Fremen Bond|>{300}Legame Fremen
+Framen Bond|>{300}Legame Fremen
+Freamen Bond|>{300}Legame Fremen
+2 Influence|>2 Influenza
+2 Influenc|>2 Influenza
+3 Influence|>3 Influenza
+Ei 2 Influence|>2 Influenza
+Alliance|>Alleanza
+Allian|>Alleanza
+If you discarded a Spacing Guild card|Se scarti una carta Gilda Spaziale:
+If you discarded Spacing Guild card|Se scarti una carta Gilda Spaziale:
+If you have another Bene Gesserit card in play|Se hai un'altra carta Bene Gesserit in gioco:
+If you have another Bene Gesserit card in play, return this card from play to your hand|Se hai un'altra carta Bene Gesserit in gioco, riprendi in mano questa carta
+When this card is trashed|>Quando la elimini:
+When this card is discarded|>Quando la scarti:
+If you sent an Agent to a Maker board space this turn|Se in questo turno hai inviato un Agente su una casella Creatore:
+If you recalled a Spy this turn|>Se in questo turno hai richiamato una Spia
+If you have two or more Spies on the board|Se hai due o più Spie sul tabellone:
+Ignore Influence requirements on board spaces when sending an Agent this turn|Ignora i requisiti di Influenza delle caselle quando invii un Agente in questo turno.
+Each opponent discards a card|Ogni avversario scarta una carta.
+Trash another Emperor card you have in play|Elimina un'altra carta Imperatore che hai in gioco
+If you acquire The Spice Must Flow this turn, gain one Influence with each Faction you are spying on|Se in questo turno acquisisci La Spezia Deve Scorrere, ottieni 1 Influenza presso ogni Fazione che stai spiando.
+Trash this card|Elimina questa carta.
+Gain rewards for your face-up battle icons|Ricompense per le tue icone di battaglia scoperte:
+If you are spying on a Maker board space|Se stai spiando una casella Creatore:
+You may deploy any troops you recruit this turn to the Conflict|Puoi schierare nel Conflitto le truppe che recluti in questo turno.
+for each Emperor card you revealed including this one|per ogni carta Imperatore rivelata (compresa questa).
+For each sandworm you have in the Conflict|Per ogni verme della sabbia che hai nel Conflitto:
+Gain two Influence instead of one|Ottieni 2 Influenza invece di 1.
+If you have three or more units in the Conflict|Se hai tre o più unità nel Conflitto:
+Retreat two of your troops|Ritira due delle tue truppe:
+Take your seat on the High Council if you haven't already|Prendi il tuo seggio nel Gran Consiglio (se non l'hai già).
+for each Fremen card you have in play including this one|per ogni carta Fremen che hai in gioco (compresa questa).
+You may acquire a card to your hand using Solari instead of Persuasion|Puoi acquisire una carta in mano pagando solari invece di Persuasione.
+If your deck has three or more cards, look at the top three cards. Draw one, discard one, and trash one.|Se il tuo mazzo ha tre o più carte, guarda le prime tre: pescane una, scartane una ed eliminane una.
+If you have completed two or more contracts|Se hai completato due o più contratti:
+If you have completed four or more contracts|Se hai completato quattro o più contratti:
+for each contract you have completed|<per ogni contratto completato.
+During your Reveal turn this round, whenever you acquire a card|Nel tuo Turno di Rivelazione di questo round, ogni volta che acquisisci una carta:
+Choose two|Scegline due:
+When you deploy three or more units to the Conflict in a single turn|Quando schieri tre o più unità nel Conflitto in un solo turno:
+You may place this Spy on the same observation post as another player's Spy.|Puoi piazzare questa Spia sullo stesso posto di osservazione della Spia di un altro giocatore.
+Retreat one or two of your troops|Ritira una o due delle tue truppe:
+If you have one or more sandworms in the Conflict, put that card in your hand.|Se hai uno o più vermi della sabbia nel Conflitto, metti quella carta in mano.
+Retreat three of your troops|Ritira tre delle tue truppe:
+If you have one or more sandworms in the Conflict|Se hai uno o più vermi della sabbia nel Conflitto:
+Retreat any number of your troops.|Ritira un qualsiasi numero di tue truppe.
+If you have 4 Influence (or more) on a Faction track where an opponent has the Alliance|Se hai 4 Influenza (o più) presso una Fazione di cui un avversario ha l'Alleanza:
+If you have at least two The Spice Must Flow|Se hai almeno due La Spezia Deve Scorrere:
+If you gained spice this turn|Se in questo turno hai ottenuto spezia:
+If you have a seat on the High Council|Se hai un seggio nel Gran Consiglio:
+Deploy up to four troops from your garrison to the Conflict.|Schiera fino a quattro truppe dalla tua guarnigione nel Conflitto.
+If Deep Desert has no bonus spice, reveal another card|Se il Deserto Profondo non ha spezia bonus, rivela un'altra carta.
+Priority|<Priorità
+Place a spy on rightmost unoccupied observation post. Then reveal another card|<Piazza una Spia sul posto di osservazione libero più a destra. Poi rivela un'altra carta.
+Priority If the CHOAM observation post is unoccupied, place a Spy there. Otherwise, place a Spy on the rightmost unoccupied observation post. Then reveal another card|<Priorità / Se il posto della CHOAM è libero, piazza lì una Spia; altrimenti sul posto libero più a destra. Poi rivela un'altra carta.
+Send an Agent to the space with the most bonus spice (or Hagga Basin if tied). If neither space has bonus spice, reveal another card|<Invia un Agente sulla casella con più spezia bonus (il Bacino di Hagga se in parità). Se nessuna delle due ha spezia bonus, rivela un'altra carta.
+Conflict I or II|Conflitto I o II:
+Conflict III|Conflitto III:
+0-1 Influence|O-1 Influenza:
+2+ Influence|2+ Influenza
+This counts as a Conflict card you've already won.|Conta come una carta Conflitto che hai già vinto.
+Gain an Alliance if able.|<Ottieni un'Alleanza, se possibile.
+Gain one Influence with the Faction where Gurney has the most Influence.|Ottieni 1 Influenza presso la Fazione in cui Gurney ha più Influenza.
+if the Beast has an Alliance|<se la Bestia ha un'Alleanza.
+# titoli delle carte Casa di Hagal e dei contratti
+Sardaukar|<Sardaukar
+Dutiful Service|<Servizio Leale
+Heighliner|<Transatlantico
+Espionage|<Spionaggio
+Secrets|<Segreti
+Desert Tactics|<Tattiche del Deserto
+Fremkit|<Fremkit
+Assembly Hall|<Sala delle Assemblee
+Gather Support|<Raccogliere Sostegno
+Research Station|<Stazione di Ricerca
+Spice Refinery|<Raffineria di Spezia
+Arrakeen|<Arrakeen
+Deep Desert|<Deserto Profondo
+Place Spy|<Piazza una Spia
+Hagga Basin|<Bacino di Hagga
+Imperial Basin|<Bacino Imperiale
+SPICE REFINERY|<RAFFINERIA DI SPEZIA
+RESEARCH STATION|<STAZIONE DI RICERCA
+ARRAKEEN|<ARRAKEEN
+ESPIONAGE|<SPIONAGGIO
+SARDAUKAR|<SARDAUKAR
+HIGH COUNCIL|<GRAN CONSIGLIO
+IMMEDIATE|<IMMEDIATO
+HEIGHLINER|<TRANSATLANTICO
+DELIVER SUPPLIES|<CONSEGNARE RIFORNIMENTI
+HARVEST|<RACCOLTA
+# nomi dei Rivali
+BARON VLADIMIR HARKONNEN|<BARONE VLADIMIR HARKONNEN
+PRINCESS IRULAN|<PRINCIPESSA IRULAN
+—OR—|{200}—OPPURE—
+Dutiful Service|Servizio Leale
+Espionage|Spionaggio
+Gather Support|Raccogliere Sostegno
+Heighliner|Transatlantico
+Research Station|Stazione di Ricerca
+Secrets|Segreti
+Spice Refinery|Raffineria di Spezia
+Imperium Churn|Ricambio dell'Impero
+Place Spy|Piazza una Spia
+Priority|Priorità

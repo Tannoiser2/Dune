@@ -697,7 +697,7 @@ func _esegui(gi: int, f: Array, ctx: Dictionary) -> void:
 		"seggio":
 			if not g["consiglio"]:
 				g["consiglio"] = true
-				_log("%s prende un seggio nell'Alto Consiglio." % g["nome"])
+				_log("%s prende un seggio nel Gran Consiglio." % g["nome"])
 		"schiera_ritira":
 			var op := [{"t": "Niente"}]
 			if g["guarn"] > 0:
@@ -853,7 +853,7 @@ func _speciale_up(gi: int, f: Array, ctx: Dictionary) -> void:
 		"consiglio":
 			if not g["consiglio"]:
 				g["consiglio"] = true
-				_log("%s prende un seggio nell'Alto Consiglio." % g["nome"])
+				_log("%s prende un seggio nel Gran Consiglio." % g["nome"])
 			else:
 				_spingi(gi, [["spezia", 2], ["intrigo", 1], ["truppe", 3]], ctx)
 		"maestro":
@@ -938,7 +938,7 @@ func _speciale_up(gi: int, f: Array, ctx: Dictionary) -> void:
 		"corrinth":
 			var op := [{"t": "5 solari", "fx": [["solari", 5]]}]
 			if not g["consiglio"] and g["solari"] >= 5:
-				op.append({"t": "Paga 5 solari: prendi il tuo seggio nell'Alto Consiglio", "fx": [["paga_obbl", {"solari": 5}, [["seggio"]]]]})
+				op.append({"t": "Paga 5 solari: prendi il tuo seggio nel Gran Consiglio", "fx": [["paga_obbl", {"solari": 5}, [["seggio"]]]]})
 			if op.size() == 1:
 				_spingi(gi, op[0]["fx"], ctx)
 			else:

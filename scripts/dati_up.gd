@@ -27,7 +27,7 @@ const CASELLE := {
 	"segreti": {"nome": "Segreti", "ic": "bg", "fx": [["intrigo", 1], ["sp", "ruba_intrighi"]], "pos": [0.176, 0.692]},
 	"tattiche": {"nome": "Tattiche del Deserto", "ic": "fremen", "costo": {"acqua": 1}, "fx": [["truppe", 1], ["elimina"]], "comb": true, "pos": [0.175, 0.836]},
 	"fremkit": {"nome": "Fremkit", "ic": "fremen", "fx": [["pesca", 1]], "comb": true, "pos": [0.173, 0.938]},
-	"consiglio": {"nome": "Alto Consiglio", "ic": "land", "costo": {"solari": 5}, "fx": [["sp", "consiglio"]], "pos": [0.347, 0.063]},
+	"consiglio": {"nome": "Gran Consiglio", "ic": "land", "costo": {"solari": 5}, "fx": [["sp", "consiglio"]], "pos": [0.347, 0.063]},
 	"privilegio": {"nome": "Privilegio Imperiale", "ic": "land", "req": ["imp", 2], "costo": {"solari": 3},
 		"fx": [["px", {"scarta_intrigo": 1}, [["intrigo", 1]]], ["richiama_agente"], ["pesca", 1]], "pos": [0.347, 0.165]},
 	"maestro": {"nome": "Maestro di Scherma", "ic": "land", "costo": {"solari": 8}, "fx": [["sp", "maestro"]], "unica": "maestro", "pos": [0.551, 0.162]},
