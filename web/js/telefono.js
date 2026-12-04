@@ -13,8 +13,16 @@ if (q.get('ix')) LEADER.push(['rhombur', 'Principe Rhombur Vernius', img('ix', 2
 if (q.get('bl')) LEADER.push(['duncan', 'Duncan Idaho', img('bl', 1)], ['chani_bl', 'Chani', img('bl', 2)], ['piter_bl', 'Piter De Vries', img('bl', 3)],
   ['tuek', 'Esmar Tuek', img('bl', 5)], ['yrkoon', "Timoniere Y'rkoon", img('bl', 4)]);
 if (q.get('bl') && q.get('blt')) LEADER.push(['kota', 'Kota Odax di Ix', img('bl', 0)]);
+// Uprising: i suoi Leader al posto di quelli del gioco base
+if (q.get('up')) {
+  LEADER.length = 0;
+  LEADER.push(['muaddib', "Muad'Dib", 'img/up/l_muaddib.webp'], ['gurney', 'Gurney Halleck', 'img/up/l_gurney.webp'], ['margot', 'Lady Margot Fenring', 'img/up/l_margot.webp'],
+    ['amber', 'Lady Amber Metulli', 'img/up/l_amber.webp'], ['feyd', 'Feyd-Rautha Harkonnen', 'img/up/l_feyd.webp'], ['irulan', 'Principessa Irulan', 'img/up/l_irulan.webp'],
+    ['jessica', 'Lady Jessica', 'img/up/l_jessica.webp'], ['staban', 'Staban Tuek', 'img/up/l_staban.webp']);
+  if (q.get('choam')) LEADER.push(['shaddam', 'Shaddam Corrino IV', 'img/up/l_shaddam.webp']);
+}
 const FAZIONI = { imp: 'Imperatore', gilda: 'Gilda', bg: 'Bene Gesserit', fremen: 'Fremen' };
-const ICONE = { imp: 'Imperatore', gilda: 'Gilda Spaziale', bg: 'Bene Gesserit', fremen: 'Fremen', land: 'Landsraad', citta: 'Città', spezia: 'Spezia' };
+const ICONE = { imp: 'Imperatore', gilda: 'Gilda Spaziale', bg: 'Bene Gesserit', fremen: 'Fremen', land: 'Landsraad', citta: 'Città', spezia: 'Spezia', spia: 'Spia' };
 
 let rete = null;
 let uid = '';

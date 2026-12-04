@@ -39,6 +39,8 @@ const AMB := [1.03, 0.04, 0.17]
 const AMB_PILE := [[0.514, 0.311], [0.514, 0.563], [0.514, 0.828]]
 var piano_tuek: MeshInstance3D
 var con_ix := false
+var con_up := false             # tabellone di Uprising
+var mesh_verme: Mesh
 var tempo := 0.0
 
 func _ready() -> void:
@@ -151,6 +153,8 @@ func _ready() -> void:
 	mesh_corazzata = load("res://assets/modelli/meshy_corazzata.obj")
 	mesh_sardaukar = load("res://assets/modelli/meshy_sardaukar.obj")
 	mesh_maestro = load("res://assets/modelli/meshy_maestro.obj")
+	if ResourceLoader.exists("res://assets/modelli/meshy_verme.obj"):
+		mesh_verme = load("res://assets/modelli/meshy_verme.obj")
 	_camera()
 
 func _mat(c: Color, ruv := 0.75) -> StandardMaterial3D:
@@ -416,6 +420,12 @@ func aggiorna(stato: Dictionary) -> void:
 		n.queue_free()
 	if S.is_empty():
 		return
+	if S.get("up", false) != con_up:
+		con_up = S.get("up", false)
+		mat_tabellone.albedo_texture = load("res://assets/img/up/tabellone.webp" if con_up else "res://assets/img/tabellone.webp")
+	if con_up:
+		_aggiorna_up()
+		return
 	if S.get("ix", false) != con_ix:
 		con_ix = S.get("ix", false)
 		mat_tabellone.albedo_texture = load("res://assets/img/ix/tabellone_ix.webp" if con_ix else "res://assets/img/tabellone.webp")
@@ -609,3 +619,149 @@ func _pezzi_bl(G: Array, col: Array) -> void:
 			_disco(pt + Vector3(1.75, k * 0.1, 0.6), Color(0.93, 0.42, 0.08), 0.24, 0.09)
 		if n > 0:
 			_scritta(pt + Vector3(2.5, 0.02, 0.6), "+%d" % n, Color(1, 0.85, 0.5))
+
+# ================================================================== Uprising
+## Spia: cilindretto con il cappuccio nel colore del giocatore
+func _spia(pos: Vector3, c: Color) -> void:
+	_disco(pos, c.darkened(0.25), 0.17, 0.30)
+	var t := MeshInstance3D.new()
+	var sf := SphereMesh.new()
+	sf.radius = 0.17
+	sf.height = 0.17
+	sf.is_hemisphere = true
+	t.mesh = sf
+	t.material_override = _mat(c, 0.45)
+	t.position = pos + Vector3(0, 0.30, 0)
+	pezzi.add_child(t)
+
+## Verme delle sabbie: miniatura (o, se manca il modello, una spirale di anelli)
+func _verme(pos: Vector3, c: Color) -> void:
+	_disco(pos, c, 0.42, 0.05)
+	if mesh_verme != null:
+		var m := MeshInstance3D.new()
+		m.mesh = mesh_verme
+		m.material_override = _mat(Color(0.62, 0.5, 0.36), 0.7)
+		m.scale = Vector3(1.1, 1.1, 1.1)
+		m.position = pos + Vector3(0, 0.05, 0)
+		pezzi.add_child(m)
+		return
+	for k in 5:
+		var a := MeshInstance3D.new()
+		var t := TorusMesh.new()
+		t.inner_radius = 0.13 - k * 0.012
+		t.outer_radius = 0.26 - k * 0.022
+		a.mesh = t
+		a.material_override = _mat(Color(0.62, 0.5, 0.36).darkened(k * 0.05), 0.7)
+		a.rotation_degrees = Vector3(70, 0, 0)
+		a.position = pos + Vector3(0, 0.22 + k * 0.16, -k * 0.05)
+		pezzi.add_child(a)
+
+func _aggiorna_up() -> void:
+	var G: Array = S["G"]
+	var col := []
+	for g in G:
+		col.append(Dati.COL_GIOCATORE[g["colore"]])
+	# Agenti sulle caselle
+	for c in S["caselle"]:
+		var l: Array = S["caselle"][c]
+		for k in l.size():
+			var m := MeshInstance3D.new()
+			var gk: Dictionary = G[l[k]]
+			var scherma: bool = gk.get("maestro", false) and int(gk.get("agenti", 1)) == 0 and str(gk.get("ultima_casella", "")) == c
+			m.mesh = mesh_maestro if scherma else mesh_agente
+			m.material_override = _mat(col[l[k]], 0.45)
+			m.scale = Vector3(1.45, 1.45, 1.45) if scherma else Vector3(1.05, 1.05, 1.05)
+			m.position = p3(DatiUp.CASELLE[c]["pos"]) + Vector3((k - (l.size() - 1) * 0.5) * 0.7, 0, 0.05)
+			pezzi.add_child(m)
+	# Spie sui posti di osservazione
+	for p in S["spie"]:
+		var l: Array = S["spie"][p]
+		for k in l.size():
+			_spia(p3(DatiUp.POSTI[p]["pos"]) + Vector3((k - (l.size() - 1) * 0.5) * 0.38, 0, 0), col[l[k]])
+	# Maestri di Scherma non ancora inviati, accanto alla guarnigione
+	for gi in G.size():
+		if G[gi].get("maestro", false) and int(G[gi].get("agenti", 0)) > 0:
+			var ms := MeshInstance3D.new()
+			ms.mesh = mesh_maestro
+			ms.material_override = _mat(col[gi], 0.45)
+			ms.scale = Vector3(1.45, 1.45, 1.45)
+			ms.position = p3(DatiUp.POS_GUARNIGIONI[gi]) + Vector3(-1.2, 0, -0.9)
+			pezzi.add_child(ms)
+	# spezia bonus dei Creatori
+	for c in S["bonus"]:
+		var n: int = S["bonus"][c]
+		for k in min(n, 6):
+			_disco(p3(DatiUp.POS_BONUS[c]) + Vector3(0, k * 0.1, 0), Color(0.93, 0.42, 0.08), 0.24, 0.09)
+		if n > 0:
+			_scritta(p3(DatiUp.POS_BONUS[c], 0.02) + Vector3(0.62, 0, 0), "+%d" % n, Color(1, 0.85, 0.5))
+	# Muro Scudo
+	if S["muro"]:
+		var mu := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(1.1, 0.32, 0.42)
+		mu.mesh = bm
+		mu.material_override = _mat(Color(0.55, 0.45, 0.34), 0.95)
+		mu.position = p3(DatiUp.POS_MURO, 0.16)
+		mu.rotation_degrees = Vector3(0, 18, 0)
+		pezzi.add_child(mu)
+		for k in 3:
+			var cr := MeshInstance3D.new()
+			var pm := PrismMesh.new()
+			pm.size = Vector3(0.34, 0.3, 0.4)
+			cr.mesh = pm
+			cr.material_override = _mat(Color(0.5, 0.41, 0.31), 0.95)
+			cr.position = p3(DatiUp.POS_MURO, 0.47) + Vector3((k - 1) * 0.34, 0, (1 - k) * 0.11)
+			cr.rotation_degrees = Vector3(0, 18, 0)
+			pezzi.add_child(cr)
+	# contratti scoperti della CHOAM
+	for k in S["contratti_fila"].size():
+		var q := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(2.0, 1.27)
+		q.mesh = pm
+		var mt := StandardMaterial3D.new()
+		mt.albedo_texture = UI.img("res://assets/img/up/%s.webp" % DatiUp.CONTRATTI[S["contratti_fila"][k]]["f"])
+		mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mt.albedo_color = Color(0.92, 0.92, 0.92)
+		q.material_override = mt
+		q.position = p3(DatiUp.POS_CONTRATTI[k], 0.02)
+		pezzi.add_child(q)
+	# bandiere del controllo
+	for c in S["controllo"]:
+		var p: int = S["controllo"][c]
+		if p != -1:
+			_stendardo(p3(DatiUp.POS_BANDIERA[c]), col[p])
+	# influenza, Punti Vittoria, guarnigioni, Uncini, truppe e vermi nel Conflitto, seggi
+	for gi in G.size():
+		var g: Dictionary = G[gi]
+		var dx := (gi - (G.size() - 1) * 0.5) * 0.34
+		for f in Dati.FAZIONI:
+			var b: Array = DatiUp.POS_INFLUENZA[f]
+			_cubo(p3([b[0], b[1] - DatiUp.DELTA_INFL[min(g["infl"][f], 6)]]) + Vector3(dx, 0, 0), col[gi], 0.24)
+			if S["alleanze"][f] == gi:
+				_disco(p3([b[0] + 0.03, b[1] - 0.205]), col[gi], 0.3, 0.08)
+		_disco(p3([DatiUp.POS_PV0[0], DatiUp.POS_PV0[1] - min(g["pv"], 12) * DatiUp.PASSO_PV]) + Vector3(dx * 0.9, 0, 0), col[gi], 0.15, 0.2)
+		var pg := p3(DatiUp.POS_GUARNIGIONI[gi])
+		for k in g["guarn"]:
+			_soldato(pg + Vector3((k % 4 - 1.5) * 0.4, 0, (int(k / 4) - 1) * 0.4), col[gi])
+		if g["guarn"] > 0:
+			_scritta(pg + Vector3(0, 0.02, 1.0), str(g["guarn"]), col[gi].lightened(0.45), 0.01)
+		if g["uncini"]:
+			var pu := p3(DatiUp.POS_UNCINI[gi])
+			_disco(pu, Color(0.75, 0.6, 0.3), 0.3, 0.06)
+			_disco(pu + Vector3(0, 0.06, 0), col[gi], 0.14, 0.05)
+		var pc := p3(DatiUp.POS_CAMPO[gi])
+		for k in g["conf"]:
+			_soldato(pc + Vector3((k % 4 - 1.5) * 0.4, 0, (int(k / 4) - 0.5) * 0.4), col[gi].lightened(0.12))
+		for k in g["vermi"]:
+			_verme(pc + Vector3(-0.9 + k * 0.9, 0, 0.9), col[gi])
+		if g["consiglio"]:
+			_disco(p3(DatiUp.POS_CONSIGLIO[gi]), col[gi], 0.2, 0.14)
+		# segnalino del Combattimento sulla sua pista
+		var f: int = 0
+		if int(g["conf"]) + int(g["vermi"]) > 0:
+			f = int(g["conf"]) * 2 + int(g["vermi"]) * 3 + int(g["spade"])
+		if f > 0:
+			var r: int = (f - 1) % 20
+			var pf := p3([DatiUp.POS_FORZA1[0] + (r % 10) * DatiUp.PASSO_FORZA, DatiUp.POS_FORZA1[1] + int(r / 10) * DatiUp.RIGA_FORZA])
+			_disco(pf + Vector3(dx * 0.5, 0, 0), col[gi], 0.2, 0.12 if f <= 20 else 0.24)

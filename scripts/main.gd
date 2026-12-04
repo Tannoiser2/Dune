@@ -35,7 +35,8 @@ var codice_stanza := ""
 var url_stanza := ""
 var qr_dati := ""
 var diario_aperto := false
-var scelte := {"leader": "paul", "diff": "mercenario", "n": 2, "leader_l": ["paul", "leto", "barone", "rabban"], "ix": false, "imm": false, "bl": false, "blt": false, "trag": 10}
+var scelte := {"leader": "paul", "diff": "mercenario", "n": 2, "leader_l": ["paul", "leto", "barone", "rabban"], "ix": false, "imm": false, "bl": false, "blt": false, "trag": 10,
+	"gioco": "base", "choam": false, "rivali": ["r_margot", "r_staban"], "rivale2": "r_gurney", "diff_up": "sardaukar"}
 var dialogo_chiave := ""
 var rng := RandomNumberGenerator.new()
 
@@ -59,6 +60,9 @@ func _ready() -> void:
 	scelte["bl"] = str(par.get("bl", "")) == "1"
 	scelte["blt"] = scelte["bl"] and str(par.get("blt", "")) == "1"
 	var entra_subito: String = str(par.get("entra", ""))
+	scelte["choam"] = str(par.get("choam", "")) == "1"
+	if str(par.get("up", "")) == "1":
+		_usa_gioco("up")
 	Dati.bl = scelte["bl"]
 	Dati.blt = scelte["blt"]
 	Dati.ix = scelte["ix"]
@@ -155,7 +159,7 @@ func _pagina_menu(titolo: String) -> VBoxContainer:
 	strato_menu.visible = true
 	strato_gioco.visible = false
 	var fondo := TextureRect.new()
-	fondo.texture = UI.img("res://assets/img/tabellone_2k.webp")
+	fondo.texture = UI.img("res://assets/img/up/tabellone_2k.webp" if scelte["gioco"] == "up" else "res://assets/img/tabellone_2k.webp")
 	fondo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	fondo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	fondo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -177,13 +181,34 @@ func _pagina_menu(titolo: String) -> VBoxContainer:
 	v.add_child(s)
 	return v
 
+## Sceglie il gioco: Dune: Imperium (con le espansioni) oppure Uprising
+func _usa_gioco(g: String) -> void:
+	scelte["gioco"] = g
+	Dati.up = g == "up"
+	Dati.choam = Dati.up and scelte["choam"]
+	var l: Array = Dati.ordine_leader()
+	if not scelte["leader"] in l:
+		scelte["leader"] = l[0]
+	for k in 4:
+		if not scelte["leader_l"][k] in l:
+			scelte["leader_l"][k] = l[(k * 2) % l.size()]
+
+func _sottotitolo() -> String:
+	return "U P R I S I N G" if scelte["gioco"] == "up" else "I M P E R I U M"
+
 func _menu() -> void:
-	var v := _pagina_menu("I M P E R I U M")
+	_usa_gioco(scelte["gioco"])
+	var v := _pagina_menu(_sottotitolo())
 	m = null
 	tv = false
 	online = false
 	ospite = false
-	v.add_child(UI.bottone("Solitario contro la Casa di Hagal", _menu_solitario, 620, 30))
+	var rg := HBoxContainer.new()
+	rg.add_theme_constant_override("separation", 12)
+	rg.add_child(UI.bottone("Dune: Imperium", func(): _usa_gioco("base"); _menu(), 304, 24, UI.ORO if scelte["gioco"] == "base" else UI.GRIGIO))
+	rg.add_child(UI.bottone("Uprising", func(): _usa_gioco("up"); _menu(), 304, 24, UI.ORO if scelte["gioco"] == "up" else UI.GRIGIO))
+	v.add_child(rg)
+	v.add_child(UI.bottone("Solitario contro i Rivali" if scelte["gioco"] == "up" else "Solitario contro la Casa di Hagal", _menu_solitario, 620, 30))
 	v.add_child(UI.bottone("Partita sullo stesso schermo", _menu_locale, 620, 30))
 	v.add_child(UI.bottone("Tavolo sulla TV con i telefoni", _menu_tv, 620, 30))
 	var ro := HBoxContainer.new()
@@ -199,7 +224,7 @@ func _menu() -> void:
 	if rete.web:
 		v.add_child(UI.bottone("Riprendi con il codice di un altro dispositivo", _finestra_codice, 620, 24, UI.SABBIA))
 	v.add_child(UI.bottone("Come si gioca", _aiuto, 620, 30, UI.SABBIA))
-	var nota := UI.paragrafo("Versione digitale non ufficiale di Dune: Imperium e delle sue espansioni, con il materiale dell'edizione italiana.", 620, 18, UI.GRIGIO)
+	var nota := UI.paragrafo("Versione digitale non ufficiale di Dune: Imperium, delle sue espansioni e di Dune: Imperium – Uprising.", 620, 18, UI.GRIGIO)
 	nota.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(nota)
 
@@ -211,6 +236,12 @@ func _interruttore_ix(rifai: Callable, larg := 270.0, px := 19) -> HBoxContainer
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override("separation", 10)
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
+	if scelte["gioco"] == "up":
+		r.add_child(UI.bottone("Modulo CHOAM: %s" % ("SI" if scelte["choam"] else "NO"), func():
+			scelte["choam"] = not scelte["choam"]
+			_usa_gioco("up")
+			rifai.call(), larg * 1.4, px, UI.ORO if scelte["choam"] else UI.GRIGIO))
+		return r
 	larg *= 0.76
 	if scelte["trag"] == 12 and not scelte["ix"]:
 		scelte["trag"] = 10
@@ -243,9 +274,13 @@ func _griglia_leader(scelto: String, quando: Callable, solo_rivali := false) -> 
 	Dati.ix = scelte["ix"]
 	Dati.bl = scelte["bl"]
 	Dati.blt = scelte["bl"] and scelte["blt"]
+	_usa_gioco(scelte["gioco"])
 	var quanti: int = Dati.ordine_leader().size()
 	var alt_l := 168.0 if quanti <= 8 else (118.0 if quanti <= 12 else 92.0)
 	g.columns = 4 if quanti <= 8 else 6
+	if Dati.up:
+		alt_l = 132.0
+		g.columns = 5
 	g.add_theme_constant_override("h_separation", 10)
 	g.add_theme_constant_override("v_separation", 10)
 	for id in Dati.ordine_leader():
@@ -255,6 +290,9 @@ func _griglia_leader(scelto: String, quando: Callable, solo_rivali := false) -> 
 	return g
 
 func _menu_solitario() -> void:
+	if scelte["gioco"] == "up":
+		_menu_solitario_up()
+		return
 	var v := _pagina_menu("Solitario")
 	v.add_child(UI.testo("Scegli il tuo Leader", 24, UI.ORO))
 	v.add_child(_griglia_leader(scelte["leader"], func(id): scelte["leader"] = id; _menu_solitario()))
@@ -275,7 +313,58 @@ func _menu_solitario() -> void:
 	r2.add_child(UI.bottone("Comincia la partita", _avvia_solitario, 380, 28))
 	v.add_child(r2)
 
+## Solitario di Uprising: Leader, due carte Rivale, difficoltà, modulo CHOAM
+func _menu_solitario_up() -> void:
+	var v := _pagina_menu("Uprising - Solitario")
+	var r0 := HBoxContainer.new()
+	r0.add_theme_constant_override("separation", 24)
+	v.add_child(r0)
+	var c1 := VBoxContainer.new()
+	c1.add_theme_constant_override("separation", 8)
+	r0.add_child(c1)
+	c1.add_child(UI.testo("Il tuo Leader", 24, UI.ORO))
+	c1.add_child(_griglia_leader(scelte["leader"], func(id): scelte["leader"] = id; _menu_solitario_up()))
+	var c2 := VBoxContainer.new()
+	c2.add_theme_constant_override("separation", 8)
+	r0.add_child(c2)
+	c2.add_child(UI.testo("I due Rivali", 24, UI.ORO))
+	var gr := GridContainer.new()
+	gr.columns = 5
+	gr.add_theme_constant_override("h_separation", 6)
+	gr.add_theme_constant_override("v_separation", 6)
+	for id in DatiUp.ORDINE_RIVALI:
+		var b := UI.carta(Dati.file_leader(id), 150, func():
+			var l: Array = scelte["rivali"]
+			if id in l:
+				return
+			l.pop_front()
+			l.append(id)
+			_menu_solitario_up())
+		b.modulate = Color.WHITE if id in scelte["rivali"] else Color(0.45, 0.45, 0.45)
+		gr.add_child(b)
+	c2.add_child(gr)
+	var l: Dictionary = Dati.leader(scelte["leader"])
+	v.add_child(UI.paragrafo("%s - %s: %s  Anello, %s: %s" % [l["nome"], l["ab"], l["ab_testo"], l["an"], l["an_testo"]], 1100, 18))
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 10)
+	r.alignment = BoxContainer.ALIGNMENT_CENTER
+	for d in DatiUp.DIFFICOLTA:
+		r.add_child(UI.bottone(DatiUp.DIFFICOLTA[d]["nome"], func(): scelte["diff_up"] = d; _menu_solitario_up(), 250, 18, UI.ORO if d == scelte["diff_up"] else UI.GRIGIO))
+	v.add_child(r)
+	v.add_child(_interruttore_ix(_menu_solitario_up))
+	var r2 := HBoxContainer.new()
+	r2.add_theme_constant_override("separation", 14)
+	r2.alignment = BoxContainer.ALIGNMENT_CENTER
+	r2.add_child(UI.bottone("Indietro", _menu, 220, 26, UI.SABBIA))
+	r2.add_child(UI.bottone("Comincia la partita", _avvia_solitario, 380, 28))
+	v.add_child(r2)
+
 func _avvia_solitario() -> void:
+	if scelte["gioco"] == "up":
+		tv = false
+		remoti = {}
+		_avvia({"modo": "solitario", "giocatori": [{"nome": "Tu", "leader": scelte["leader"]}], "rivali": scelte["rivali"].duplicate(), "difficolta": scelte["diff_up"], "seme": rng.randi()})
+		return
 	var possibili := []
 	for id in Dati.ordine_leader():
 		if Dati.leader(id)["rivale"] and id != scelte["leader"]:
@@ -287,7 +376,7 @@ func _avvia_solitario() -> void:
 		"difficolta": scelte["diff"], "seme": rng.randi(), "ix": scelte["ix"], "imm": scelte["imm"], "bl": scelte["bl"]})
 
 func _menu_locale() -> void:
-	var v := _pagina_menu("Partita sullo stesso schermo")
+	var v := _pagina_menu(("Uprising - " if scelte["gioco"] == "up" else "") + "Partita sullo stesso schermo")
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override("separation", 10)
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -296,7 +385,17 @@ func _menu_locale() -> void:
 	v.add_child(r)
 	Dati.ix = scelte["ix"]
 	v.add_child(_interruttore_ix(_menu_locale))
-	if scelte["n"] == 2:
+	if scelte["n"] == 2 and scelte["gioco"] == "up":
+		var rr := HBoxContainer.new()
+		rr.add_theme_constant_override("separation", 12)
+		rr.alignment = BoxContainer.ALIGNMENT_CENTER
+		rr.add_child(UI.testo("Rivale condiviso:", 22, UI.SABBIA))
+		rr.add_child(UI.bottone(DatiUp.RIVALI[scelte["rivale2"]]["nome"], func():
+			var k: int = DatiUp.ORDINE_RIVALI.find(scelte["rivale2"])
+			scelte["rivale2"] = DatiUp.ORDINE_RIVALI[(k + 1) % DatiUp.ORDINE_RIVALI.size()]
+			_menu_locale(), 460, 20, UI.SABBIA))
+		v.add_child(rr)
+	elif scelte["n"] == 2:
 		v.add_child(UI.paragrafo("In due giocatori la Casa di Hagal fa da terzo incomodo: occupa caselle e combatte nei Conflitti.", 900, 20))
 	for i in scelte["n"]:
 		var riga := HBoxContainer.new()
@@ -348,7 +447,7 @@ func _lobby() -> void:
 	v.add_child(r)
 	var q := QR.new()
 	# il telefono propone anche i Leader delle espansioni accese
-	q.dati = rete.qr(url_stanza + ("&ix=1" if scelte.get("ix", false) else "") + ("&bl=1" if scelte.get("bl", false) else "") + ("&blt=1" if scelte.get("bl", false) and scelte.get("blt", false) else "")) if url_stanza != "" else qr_dati
+	q.dati = rete.qr(url_stanza + _parametri_gioco()) if url_stanza != "" else qr_dati
 	q.custom_minimum_size = Vector2(340, 340)
 	r.add_child(q)
 	var c := VBoxContainer.new()
@@ -361,7 +460,7 @@ func _lobby() -> void:
 		var led: String = lobby[uid].get("leader", "")
 		c.add_child(UI.testo("%s - %s" % [lobby[uid]["nome"], Dati.leader(led)["nome"] if led != "" else "sceglie il Leader"], 22))
 	if lobby.is_empty():
-		c.add_child(UI.paragrafo("Da 1 a 4 telefoni. Con un solo telefono si gioca in solitario contro i Rivali; in due c'è la Casa di Hagal.", 520, 19, UI.GRIGIO))
+		c.add_child(UI.paragrafo("Da 1 a 4 telefoni. Con un solo telefono si gioca in solitario contro i Rivali; in due c'è %s." % ("un Rivale" if scelte["gioco"] == "up" else "la Casa di Hagal"), 520, 19, UI.GRIGIO))
 	c.add_child(_interruttore_ix(_lobby, 168.0, 14))
 	var r2 := HBoxContainer.new()
 	r2.add_theme_constant_override("separation", 14)
@@ -432,7 +531,13 @@ func _lobby_online() -> void:
 	v.add_child(r2)
 
 func _url_online() -> String:
-	return url_stanza.replace("telefono.html?s=", "index.html?entra=") + ("&ix=1" if scelte["ix"] else "") + ("&imm=1" if scelte["imm"] else "") + ("&bl=1" if scelte["bl"] else "") + ("&blt=1" if scelte["bl"] and scelte["blt"] else "")
+	return url_stanza.replace("telefono.html?s=", "index.html?entra=") + _parametri_gioco()
+
+## Parametri dell'indirizzo che dicono al telefono o all'ospite quale gioco e quali espansioni ci sono
+func _parametri_gioco() -> String:
+	if scelte["gioco"] == "up":
+		return "&up=1" + ("&choam=1" if scelte["choam"] else "")
+	return ("&ix=1" if scelte["ix"] else "") + ("&imm=1" if scelte["imm"] else "") + ("&bl=1" if scelte["bl"] else "") + ("&blt=1" if scelte["bl"] and scelte["blt"] else "")
 
 func _avvia_online() -> void:
 	var mio_nome: String = rete.carica("dune_nome")
@@ -570,7 +675,9 @@ func _avvia_tv() -> void:
 		remoti[i] = uid
 		i += 1
 	tv = true
-	if g.size() == 1:
+	if g.size() == 1 and scelte["gioco"] == "up":
+		_avvia({"modo": "solitario", "giocatori": g, "rivali": scelte["rivali"].duplicate(), "difficolta": scelte["diff_up"], "seme": rng.randi()})
+	elif g.size() == 1:
 		var possibili := []
 		for id in Dati.ordine_leader():
 			if Dati.leader(id)["rivale"] and id != g[0]["leader"]:
@@ -650,6 +757,26 @@ func _azione_remota(e: Dictionary) -> void:
 
 # ================================================================== partita
 func _avvia(cfg: Dictionary) -> void:
+	cfg["up"] = scelte["gioco"] == "up"
+	cfg["choam"] = scelte["choam"]
+	if cfg["up"]:
+		cfg["ix"] = false
+		cfg["imm"] = false
+		cfg["bl"] = false
+		cfg["blt"] = false
+		cfg["traguardo"] = 10
+		if not cfg.has("rivale"):
+			cfg["rivale"] = scelte["rivale2"]
+		if cfg.get("modo", "") == "solitario" and not cfg.has("difficolta"):
+			cfg["difficolta"] = scelte["diff_up"]
+		# Leader non validi per questo gioco: si scelgono fra quelli liberi
+		var liberi: Array = Dati.ordine_leader().duplicate()
+		for gg in cfg.get("giocatori", []):
+			liberi.erase(gg.get("leader", ""))
+		liberi.shuffle()
+		for gg in cfg.get("giocatori", []):
+			if not gg.get("leader", "") in Dati.ordine_leader():
+				gg["leader"] = liberi.pop_back()
 	if not cfg.has("blt"):
 		cfg["blt"] = scelte["bl"] and scelte["blt"]
 	if not cfg.has("traguardo"):
@@ -665,8 +792,8 @@ func _riprendi() -> void:
 	if not d is Dictionary or not d.has("S"):
 		return
 	codice_salva = str(d.get("cs", ""))
-	m = Motore.new()
-	m.S = Motore._interi(d["S"])
+	m = Motore.da_json(JSON.stringify(d["S"]))
+	scelte["gioco"] = "up" if m.S.get("up", false) else "base"
 	Dati.ix = m.S.get("ix", false)
 	Dati.imm = m.S.get("imm", false)
 	Dati.bl = m.S.get("bl", false)
@@ -782,7 +909,7 @@ func _disegna_fila() -> void:
 	var sep := Control.new()
 	sep.custom_minimum_size.x = 18
 	box_fila.add_child(sep)
-	for id in ["emissari", "spezia_scorrere", "viaggi_interstellari"]:
+	for id in (["preparare", "spezia_scorrere"] if S.get("up", false) else ["emissari", "spezia_scorrere", "viaggi_interstellari"]):
 		var ok := false
 		for x in acq:
 			if x["da"] == "ris" and x["id"] == id:
@@ -843,6 +970,11 @@ func _disegna_destra() -> void:
 	tv2.add_child(UI.paragrafo(fase, 300, 21))
 	if not cf.is_empty():
 		tv2.add_child(UI.paragrafo("Conflitto: %s" % cf["nome"], 300, 19, UI.SABBIA))
+		if S.get("up", false):
+			var nota := "Icona: %s" % DatiUp.NOME_ICONA_BATTAGLIA[cf["icona"]]
+			if cf.get("luogo", "") in DatiUp.PROTETTE:
+				nota += " - protetto dal Muro Scudo" if S["muro"] else " - Muro Scudo distrutto"
+			tv2.add_child(UI.paragrafo(nota, 300, 16, UI.GRIGIO))
 		for k in 3:
 			if k == 2 and S["G"].size() < 4:
 				continue
@@ -904,6 +1036,24 @@ func _disegna_destra() -> void:
 			lb.clip_text = true
 			lb.custom_minimum_size.x = larg - 40
 			v.add_child(lb)
+		if S.get("up", false):
+			var tu := "Spie %d/3" % (3 - int(g["spie"]))
+			if g["vermi"] > 0:
+				tu += "   Vermi %d" % g["vermi"]
+			if g["uncini"]:
+				tu += "   Uncini"
+			if S["choam"]:
+				tu += "   Contratti %d (fatti %d)" % [g["contratti"].size(), g["completati"].size()]
+			var icone := []
+			for vv in g["vinti"]:
+				if vv["su"]:
+					icone.append(DatiUp.NOME_ICONA_BATTAGLIA[vv["icona"]])
+			if not icone.is_empty():
+				tu += "   " + ", ".join(icone)
+			var lu := UI.testo(tu, 15, Color(0.85, 0.8, 0.6))
+			lu.clip_text = true
+			lu.custom_minimum_size.x = larg - 40
+			v.add_child(lu)
 		if S["imm"] and g["tipo"] != "hagal":
 			v.add_child(UI.testo("Tleilaxu %d/7   Marcatori %d   Esemplari %d" % [g["tleilaxu"], g["gen"], g["esemplari"]], 15, Color(0.85, 0.65, 0.95)))
 		if S["ix"] and g["tipo"] != "hagal":
@@ -947,6 +1097,10 @@ func _disegna_destra() -> void:
 		esp.append(["Bene Tleilax", _finestra_tleilax, Color(0.8, 0.6, 0.95)])
 	if S["bl"]:
 		esp.append(["Sardaukar", _finestra_sardaukar, Color(0.95, 0.7, 0.65)])
+	if S.get("up", false):
+		esp.append(["Conflitti vinti", _finestra_vinti, Color(0.9, 0.8, 0.55)])
+		if S["choam"]:
+			esp.append(["Contratti", _finestra_contratti, Color(0.95, 0.6, 0.45)])
 	if not esp.is_empty():
 		var re := HBoxContainer.new()
 		re.add_theme_constant_override("separation", 6)
@@ -960,7 +1114,68 @@ func _disegna_destra() -> void:
 
 func _mostra_leader() -> void:
 	if vista >= 0:
-		_anteprima(Dati.file_leader(m.S["G"][vista]["leader"]), [])
+		var g: Dictionary = m.S["G"][vista]
+		if m.S.get("up", false) and g["leader"] == "jessica" and g["rm"]:
+			_anteprima("res://assets/img/up/l_jessica2.webp", [])
+			return
+		_anteprima(Dati.file_leader(g["leader"]), [])
+
+## Uprising: carte Conflitto vinte e Obiettivi di ogni giocatore (girate quelle già abbinate)
+func _finestra_vinti() -> void:
+	var centro := _velo()
+	var p := UI.pannello(Color(0.09, 0.07, 0.055), UI.ORO.darkened(0.2), 20)
+	centro.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	p.add_child(v)
+	v.add_child(UI.testo("Conflitti vinti e Obiettivi", 28, UI.ORO, true))
+	v.add_child(UI.paragrafo("Due carte scoperte con la stessa icona di battaglia si girano e danno 1 Punto Vittoria; a fine partita l'icona jolly vale come una qualsiasi.", 1000, 17, UI.GRIGIO))
+	var alt: float = clamp((size.y - 330.0) / max(1, m.S["G"].size()), 90.0, 190.0)
+	for g in m.S["G"]:
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 8)
+		var n := UI.testo(g["nome"], 20, Dati.COL_GIOCATORE[g["colore"]].lightened(0.45), true)
+		n.custom_minimum_size.x = 210
+		n.clip_text = true
+		r.add_child(n)
+		for vv in g["vinti"]:
+			var f: String = "res://assets/img/up/%s.webp" % (DatiUp.OBIETTIVI[vv["id"]]["f"] if vv.get("ob", false) else DatiUp.CONFLITTI[vv["id"]]["f"])
+			if not vv["su"]:
+				f = "res://assets/img/up/%s.webp" % ("dorso_obiett" if vv.get("ob", false) else "dorso_conf%d" % DatiUp.CONFLITTI[vv["id"]]["liv"])
+			r.add_child(UI.carta(f, alt, _anteprima.bind(f, [])))
+		v.add_child(r)
+	v.add_child(UI.bottone("Chiudi", func(): UI.svuota(strato_dialogo); _disegna_dialogo(), 300, 22, UI.SABBIA))
+
+## Uprising con il modulo CHOAM: contratti scoperti e contratti dei giocatori
+func _finestra_contratti() -> void:
+	var centro := _velo()
+	var p := UI.pannello(Color(0.09, 0.07, 0.055), UI.ORO.darkened(0.2), 20)
+	centro.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	p.add_child(v)
+	v.add_child(UI.testo("Contratti della CHOAM", 28, UI.ORO, true))
+	var r0 := HBoxContainer.new()
+	r0.add_theme_constant_override("separation", 10)
+	r0.add_child(UI.testo("Scoperti", 20, UI.SABBIA))
+	for id in m.S["contratti_fila"]:
+		r0.add_child(UI.carta("res://assets/img/up/%s.webp" % DatiUp.CONTRATTI[id]["f"], 110, func(): pass))
+	v.add_child(r0)
+	for g in m.S["G"]:
+		if g["tipo"] != "umano":
+			continue
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 8)
+		var n := UI.testo(g["nome"], 20, Dati.COL_GIOCATORE[g["colore"]].lightened(0.45), true)
+		n.custom_minimum_size.x = 210
+		n.clip_text = true
+		r.add_child(n)
+		for id in g["contratti"]:
+			r.add_child(UI.carta("res://assets/img/up/%s.webp" % DatiUp.CONTRATTI[id]["f"], 110, func(): pass))
+		if not g["completati"].is_empty():
+			r.add_child(UI.testo("completati: %d" % g["completati"].size(), 18, UI.GRIGIO))
+		v.add_child(r)
+	v.add_child(UI.bottone("Chiudi", func(): UI.svuota(strato_dialogo); _disegna_dialogo(), 300, 22, UI.SABBIA))
 
 func _chiedi_menu() -> void:
 	if ospite:
@@ -1216,7 +1431,7 @@ func _disegna_dialogo() -> void:
 	var op: Array = att["op"]
 	var con_carte := false
 	for o in op:
-		if o.has("carta") or o.has("intrigo") or o.has("tech"):
+		if o.has("carta") or o.has("intrigo") or o.has("tech") or o.has("contratto"):
 			con_carte = true
 	if con_carte:
 		# le opzioni vanno a capo invece di scorrere: tutto resta nella finestra
@@ -1239,6 +1454,8 @@ func _disegna_dialogo() -> void:
 				col.add_child(UI.carta(Dati.file_intrigo(o["intrigo"]), 230, _fai.bind({"t": "scelta", "i": i})))
 			elif o.has("tech"):
 				col.add_child(UI.carta(Dati.file_tech(o["tech"]), 110, _fai.bind({"t": "scelta", "i": i})))
+			elif o.has("contratto"):
+				col.add_child(UI.carta("res://assets/img/up/%s.webp" % DatiUp.CONTRATTI[o["contratto"]]["f"], 114, _fai.bind({"t": "scelta", "i": i})))
 			var bt := UI.bottone(o["t"], _fai.bind({"t": "scelta", "i": i}), 180, 15)
 			bt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			bt.custom_minimum_size = Vector2(180, 70)

@@ -9,10 +9,10 @@ class_name Dati
 const FAZIONI := ["imp", "gilda", "bg", "fremen"]
 const NOME_FAZIONE := {"imp": "Imperatore", "gilda": "Gilda Spaziale", "bg": "Bene Gesserit", "fremen": "Fremen"}
 const NOME_ICONA := {"imp": "Imperatore", "gilda": "Gilda Spaziale", "bg": "Bene Gesserit", "fremen": "Fremen",
-	"land": "Landsraad", "citta": "Città", "spezia": "Commercio della Spezia"}
+	"land": "Landsraad", "citta": "Città", "spezia": "Commercio della Spezia", "spia": "Spia"}
 const COL_FAZIONE := {"imp": Color(0.62, 0.62, 0.6), "gilda": Color(0.86, 0.2, 0.18), "bg": Color(0.6, 0.42, 0.85), "fremen": Color(0.25, 0.6, 0.95)}
 const COL_ICONA := {"imp": Color(0.62, 0.62, 0.6), "gilda": Color(0.86, 0.2, 0.18), "bg": Color(0.6, 0.42, 0.85), "fremen": Color(0.25, 0.6, 0.95),
-	"land": Color(0.2, 0.68, 0.3), "citta": Color(0.3, 0.38, 0.9), "spezia": Color(0.98, 0.76, 0.1)}
+	"land": Color(0.2, 0.68, 0.3), "citta": Color(0.3, 0.38, 0.9), "spezia": Color(0.98, 0.76, 0.1), "spia": Color(0.75, 0.75, 0.72)}
 ## Bonus quando si arriva a 4 influenza
 const BONUS_INFLUENZA := {"imp": [["truppe", 2]], "gilda": [["solari", 3]], "bg": [["intrigo", 1]], "fremen": [["acqua", 1]]}
 const COLORI := ["rosso", "blu", "verde", "arancio"]
@@ -242,8 +242,17 @@ static var imm := false
 static var bl := false
 static var tuek := false
 static var blt := false          # Modulo Tecnologia di Bloodlines
+## true nelle partite di Dune: Imperium – Uprising (gioco a sé, dati in DatiUp); choam: modulo CHOAM
+static var up := false
+static var choam := false
 
 static func carta(id: String) -> Dictionary:
+	if up:
+		if DatiUp.IMPERO.has(id):
+			return DatiUp.IMPERO[id]
+		if DatiUp.IMPERO_CHOAM.has(id):
+			return DatiUp.IMPERO_CHOAM[id]
+		return DatiUp.ALTRE.get(id, {})
 	if IMPERO.has(id):
 		return IMPERO[id]
 	if DatiIx.IMPERO.has(id):
@@ -263,6 +272,8 @@ static func carta(id: String) -> Dictionary:
 	return ALTRE.get(id, {})
 
 static func file_carta(id: String) -> String:
+	if up:
+		return "res://assets/img/up/%s.webp" % carta(id).get("f", "")
 	if IMPERO.has(id):
 		return "res://assets/img/carte/imp_%02d.webp" % IMPERO[id]["img"]
 	if DatiIx.IMPERO.has(id):
@@ -282,6 +293,8 @@ static func file_carta(id: String) -> String:
 	return "res://assets/img/carte/%s.webp" % ALTRE[id]["file"]
 
 static func intrigo(id: String) -> Dictionary:
+	if up:
+		return DatiUp.INTRIGHI[id] if DatiUp.INTRIGHI.has(id) else DatiUp.INTRIGHI_CHOAM.get(id, {})
 	if INTRIGHI.has(id):
 		return INTRIGHI[id]
 	if DatiBl.INTRIGHI.has(id):
@@ -293,6 +306,8 @@ static func intrigo(id: String) -> Dictionary:
 	return DatiIx.INTRIGHI[id] if DatiIx.INTRIGHI.has(id) else DatiImm.INTRIGHI[id]
 
 static func file_intrigo(id: String) -> String:
+	if up:
+		return "res://assets/img/up/%s.webp" % intrigo(id).get("f", "")
 	if INTRIGHI.has(id):
 		return "res://assets/img/carte/int_%02d.webp" % INTRIGHI[id]["img"]
 	if DatiImm.INTRIGHI.has(id):
@@ -302,15 +317,21 @@ static func file_intrigo(id: String) -> String:
 	return "res://assets/img/ix/int_%02d.webp" % DatiIx.INTRIGHI[id]["f"]
 
 static func conflitto(id: String) -> Dictionary:
+	if up:
+		return DatiUp.CONFLITTI.get(id, {})
 	return CONFLITTI[id] if CONFLITTI.has(id) else DatiIx.CONFLITTI.get(id, {})
 
 static func file_conflitto(id: String) -> String:
+	if up:
+		return "res://assets/img/up/%s.webp" % DatiUp.CONFLITTI[id]["f"]
 	if CONFLITTI.has(id):
 		return "res://assets/img/carte/%s.webp" % CONFLITTI[id]["file"]
 	return "res://assets/img/ix/%s.webp" % DatiIx.CONFLITTI[id]["f"]
 
 ## Carte Hagal: indici da 100 in su = carte di Ix
 static func hagal(i: int) -> Dictionary:
+	if up:
+		return DatiUp.HAGAL[i]
 	if i >= 300:
 		return DatiBl.HAGAL[i - 300]
 	if i >= 200:
@@ -318,6 +339,8 @@ static func hagal(i: int) -> Dictionary:
 	return HAGAL[i] if i < 100 else DatiIx.HAGAL[i - 100]
 
 static func file_hagal(i: int) -> String:
+	if up:
+		return "res://assets/img/up/%s.webp" % DatiUp.HAGAL[i]["f"]
 	if i >= 301:
 		return "res://assets/img/bl/hag_tech.webp"
 	if i >= 300:
@@ -329,14 +352,20 @@ static func file_hagal(i: int) -> String:
 	return "res://assets/img/ix/hag_%02d.webp" % DatiIx.HAGAL[i - 100]["f"]
 
 static func leader_esiste(id: String) -> bool:
+	if up:
+		return DatiUp.LEADER.has(id) or DatiUp.RIVALI.has(id)
 	return LEADER.has(id) or DatiIx.LEADER.has(id) or DatiBl.LEADER.has(id)
 
 static func leader(id: String) -> Dictionary:
+	if up:
+		return DatiUp.LEADER[id] if DatiUp.LEADER.has(id) else DatiUp.RIVALI.get(id, {})
 	if DatiBl.LEADER.has(id):
 		return DatiBl.LEADER[id]
 	return LEADER[id] if LEADER.has(id) else DatiIx.LEADER[id]
 
 static func file_leader(id: String) -> String:
+	if up:
+		return "res://assets/img/up/%s.webp" % leader(id).get("f", "")
 	if LEADER.has(id):
 		return "res://assets/img/leader/leader_%d.webp" % LEADER[id]["img"]
 	if DatiBl.LEADER.has(id):
@@ -344,6 +373,11 @@ static func file_leader(id: String) -> String:
 	return "res://assets/img/ix/leader_%02d.webp" % DatiIx.LEADER[id]["f"]
 
 static func ordine_leader() -> Array:
+	if up:
+		var lu: Array = DatiUp.ORDINE_LEADER.duplicate()
+		if not choam:
+			lu.erase("shaddam")
+		return lu
 	var l: Array = ORDINE_LEADER.duplicate()
 	if ix:
 		l += DatiIx.ORDINE_LEADER
@@ -354,6 +388,8 @@ static func ordine_leader() -> Array:
 	return l
 
 static func casella(c: String) -> Dictionary:
+	if up:
+		return DatiUp.CASELLE.get(c, {})
 	if c == "tuek":
 		return DatiBl.CASELLA_TUEK
 	if DatiIx.CASELLE.has(c):
@@ -370,6 +406,8 @@ static func casella(c: String) -> Dictionary:
 
 ## Caselle in gioco, nell'ordine del tabellone
 static func ordine_caselle() -> Array:
+	if up:
+		return DatiUp.ORDINE_CASELLE
 	var l := []
 	for c in ORDINE_CASELLE:
 		if not (ix and c in DatiIx.TOLTE):
@@ -381,10 +419,19 @@ static func ordine_caselle() -> Array:
 	return l
 
 static func tutte_caselle() -> Array:
+	if up:
+		return DatiUp.ORDINE_CASELLE
 	return ORDINE_CASELLE + DatiIx.ORDINE + ["tuek"]
 
 static func mazzo_impero() -> Array:
 	var m := []
+	if up:
+		for id in DatiUp.IMPERO:
+			for i in DatiUp.IMPERO[id].get("n", 1):
+				m.append(id)
+		if choam:
+			m += DatiUp.IMPERO_CHOAM.keys()
+		return m
 	for id in IMPERO:
 		for i in IMPERO[id].get("n", 1):
 			m.append(id)
@@ -408,6 +455,13 @@ static func mazzo_impero() -> Array:
 
 static func mazzo_intrighi() -> Array:
 	var m := []
+	if up:
+		for id in DatiUp.INTRIGHI:
+			for i in DatiUp.INTRIGHI[id].get("n", 1):
+				m.append(id)
+		if choam:
+			m += DatiUp.INTRIGHI_CHOAM.keys()
+		return m
 	for id in INTRIGHI:
 		for i in INTRIGHI[id].get("n", 1):
 			m.append(id)
@@ -440,6 +494,10 @@ static func tech_rivale(id: String) -> bool:
 
 static func conflitti_per_livello() -> Dictionary:
 	var liv := {1: [], 2: [], 3: []}
+	if up:
+		for id in DatiUp.CONFLITTI:
+			liv[DatiUp.CONFLITTI[id]["liv"]].append(id)
+		return liv
 	for id in CONFLITTI:
 		liv[CONFLITTI[id]["liv"]].append(id)
 	if ix:
@@ -450,6 +508,14 @@ static func conflitti_per_livello() -> Dictionary:
 ## Mazzo Hagal per il numero di giocatori umani (1 o 2): indici per Dati.hagal()
 static func mazzo_hagal(umani: int) -> Array:
 	var m := []
+	if up:
+		for i in DatiUp.HAGAL.size():
+			var hu: Dictionary = DatiUp.HAGAL[i]
+			if hu.has("g") and hu["g"] != umani:
+				continue
+			for k in hu.get("n", 1):
+				m.append(i)
+		return m
 	for i in HAGAL.size():
 		var h: Dictionary = HAGAL[i]
 		if h.has("g") and h["g"] != umani:

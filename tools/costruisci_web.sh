@@ -12,7 +12,8 @@ test -f build/web/index.pck
 cp -r web/telefono.html web/js web/css web/font build/web/
 # le immagini che servono ai telefoni: carte e Leader
 mkdir -p build/web/img
-cp -r assets/img/carte assets/img/leader assets/img/ix assets/img/imm assets/img/bl build/web/img/
+cp -r assets/img/carte assets/img/leader assets/img/ix assets/img/imm assets/img/bl assets/img/up build/web/img/
+rm -f build/web/img/up/tabellone.webp
 find build/web/img -name "*.import" -delete
 # numero di versione (data e ora) per non far usare al browser i file vecchi
 V=$(date -u +%Y%m%d%H%M)

@@ -12,13 +12,17 @@ var S: Dictionary = {}
 ## cfg: {"modo": "solitario"|"locale", "giocatori": [{"nome","leader"}], "rivali": [leader, leader],
 ##       "difficolta": "mercenario"..., "seme": int}
 static func nuova(cfg: Dictionary) -> Motore:
-	var m := Motore.new()
+	var m: Motore = MotoreUp.new() if cfg.get("up", false) else Motore.new()
+	Dati.up = cfg.get("up", false)
+	Dati.choam = Dati.up and cfg.get("choam", false)
 	m._prepara(cfg)
 	return m
 
 static func da_json(testo: String) -> Motore:
-	var m := Motore.new()
 	var d = JSON.parse_string(testo)
+	var m: Motore = MotoreUp.new() if d is Dictionary and d.get("up", false) else Motore.new()
+	Dati.up = d is Dictionary and d.get("up", false)
+	Dati.choam = Dati.up and d.get("choam", false)
 	if d is Dictionary:
 		m.S = _interi(d)
 		Dati.ix = m.S.get("ix", false)
@@ -430,6 +434,21 @@ static func testo_uno(f: Array) -> String:
 		"negoziatore": return "invia un Negoziatore"
 		"corazzata": return "1 corazzata"
 		"nulla": return "niente"
+		"spia", "spia_libera", "spia_qui": return "piazza 1 Spia"
+		"verme": return "evoca %d %s" % [f[1], "verme" if f[1] == 1 else "vermi"]
+		"muro": return "fai saltare il Muro Scudo"
+		"uncini": return "Uncini da Creatore"
+		"contratto": return "1 contratto" if Dati.choam else "2 solari"
+		"richiama_agente": return "richiama 1 Agente"
+		"seggio": return "seggio nell'Alto Consiglio"
+		"schiera_g": return "schiera fino a %d truppe" % f[1]
+		"px": return testo_fx(f[2])
+		"se": return testo_fx(f[2])
+		"oppure":
+			var alt := []
+			for k in range(1, f.size()):
+				alt.append(testo_fx(f[k]))
+			return " oppure ".join(alt)
 		"elimina_per": return "elimina 1 carta: " + testo_fx(f[1])
 		"sp":
 			if f[1] == "mentat_premio": return "il Mentat"
