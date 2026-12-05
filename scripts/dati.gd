@@ -339,7 +339,7 @@ static func file_conflitto(id: String) -> String:
 ## Carte Hagal: indici da 100 in su = carte di Ix
 static func hagal(i: int) -> Dictionary:
 	if up:
-		return DatiUp.HAGAL[i]
+		return DatiBl.HAGAL[1] if i == 301 else DatiUp.HAGAL[i]
 	if i >= 300:
 		return DatiBl.HAGAL[i - 300]
 	if i >= 200:
@@ -347,7 +347,7 @@ static func hagal(i: int) -> Dictionary:
 	return HAGAL[i] if i < 100 else DatiIx.HAGAL[i - 100]
 
 static func file_hagal(i: int) -> String:
-	if up:
+	if up and i != 301:
 		return "res://assets/img/up/%s.webp" % DatiUp.HAGAL[i]["f"]
 	if i >= 301:
 		return "res://assets/img/bl/hag_tech.webp"
@@ -525,6 +525,10 @@ static func mazzo_hagal(umani: int) -> Array:
 				continue
 			for k in hu.get("n", 1):
 				m.append(i)
+		# Modulo Tecnologia: 4 carte Acquisire Tecnologia, solo nel solitario
+		if blt and umani == 1:
+			for k in 4:
+				m.append(301)
 		return m
 	for i in HAGAL.size():
 		var h: Dictionary = HAGAL[i]

@@ -1471,6 +1471,11 @@ func _flusso_up(gi: int, f: Array, ctx: Dictionary) -> void:
 		"rivale_spende":
 			_rivale_spende(gi)
 		"rivale_fine":
+			if g["agenti"] <= 0 and g["tipo"] == "rivale":
+				if "deposito_addestramento" in g["tech"]:
+					g["spade"] += 2
+				if "baia_consegna" in g["tech"]:
+					g["solari"] += 2
 			_passa_turno()
 		"turno_rivale":
 			_turno_rivale(gi)
@@ -1489,6 +1494,11 @@ func _turno_rivale(gi: int) -> void:
 		return
 	for tentativo in 80:
 		var i := _pesca_hagal()
+		if i == 301:
+			# Acquisire Tecnologia: solo con il Maestro di Scherma, poi si rivela un'altra carta
+			if g["maestro"]:
+				_rivale_tech_bl(gi)
+			continue
 		var h: Dictionary = DatiUp.HAGAL[i]
 		var c: String = h["c"]
 		var hfx: Array = h["fx"]
@@ -1677,7 +1687,7 @@ func _pesca_hagal() -> int:
 			S["scarti_hagal"] = []
 			_mescola(S["hagal"])
 		i = S["hagal"].pop_back()
-		if DatiUp.HAGAL[i]["c"] != "rimescola":
+		if i == 301 or DatiUp.HAGAL[i]["c"] != "rimescola":
 			break
 		S["hagal"] += S["scarti_hagal"]
 		S["hagal"].append(i)
@@ -1703,8 +1713,8 @@ func _inizio_combattimento() -> void:
 			var carte := 2 if S["esperto"] and Dati.conflitto(S["conflitto"])["liv"] == 3 else 1
 			for k in carte:
 				var i := _pesca_hagal()
-				g["spade"] += DatiUp.HAGAL[i]["spade"]
-				_log("%s rivela una carta Casa di Hagal: %d spade." % [g["nome"], DatiUp.HAGAL[i]["spade"]])
+				g["spade"] += Dati.hagal(i)["spade"]
+				_log("%s rivela una carta Casa di Hagal: %d spade." % [g["nome"], Dati.hagal(i)["spade"]])
 	S["ci"] = 0
 	S["cpass"] = 0
 

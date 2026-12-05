@@ -37,11 +37,11 @@ Dal menu (o con `?up=1` nell'indirizzo) si sceglie *Dune: Imperium – Uprising*
 - Spie e posti di osservazione (infiltrarsi, raccogliere informazioni), vermi delle sabbie con gli Uncini e il Muro Scudo, Gran Consiglio, Maestro di Scherma.
 - Icone di battaglia e Obiettivi: due carte con la stessa icona danno 1 Punto Vittoria.
 - Modulo CHOAM facoltativo (`?choam=1`): contratti, carte CHOAM e Shaddam Corrino IV.
-- Modulo Tecnologia di Bloodlines facoltativo (`?blt=1`): Ambasciata Ixiana accanto al tabellone, Ambasciatrice Ixiana, due Intrighi e tre pile di tessere, comprese le sei che usano spie, contratti e icone di battaglia (Droni Spia, Analisi Avanzata dei Dati, Armi Proibite, Panottico, Flotta di Ornitotteri, Trasporti CHOAM, quest'ultima solo con il modulo CHOAM). Le due tessere dei Comandanti Sardaukar restano fuori.
+- Modulo Tecnologia di Bloodlines facoltativo (`?blt=1`): Ambasciata Ixiana accanto al tabellone, Ambasciatrice Ixiana, due Intrighi e tre pile di tessere, comprese le sei che usano spie, contratti e icone di battaglia (Droni Spia, Analisi Avanzata dei Dati, Armi Proibite, Panottico, Flotta di Ornitotteri, Trasporti CHOAM, quest'ultima solo con il modulo CHOAM). Nel solitario i Rivali hanno le 4 carte Hagal *Acquisire Tecnologia*. Le due tessere dei Comandanti Sardaukar restano fuori.
 - I vermi delle sabbie sul tabellone 3D sono una miniatura fatta con Meshy (`assets/modelli/meshy_verme.obj`).
 - Le regole stanno in `scripts/motore_up.gd` (estende `motore.gd`), i dati in `scripts/dati_up.gd`; `tests/sim_up.gd` gioca partite automatiche.
 - La grafica italiana si rifà dagli originali inglesi con `tools/ita/up_ita.py` (carte), `tab_ita.py` (tabellone), `dorsi_ita.py` (dorsi) e `aiuto_up.py` (scheda Come si gioca); traduzioni in `man_up.txt` e `up_trad.txt`.
 
 ## Da fare
 
-- Nel solitario di Uprising i Rivali non hanno la carta Hagal *Acquisire Tecnologia*.
+- Niente di aperto.
