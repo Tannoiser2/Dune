@@ -2467,7 +2467,7 @@ func _rivale_tech(gi: int, sconto: int) -> bool:
 func _esegui_ix(gi: int, f: Array, ctx: Dictionary) -> void:
 	var g: Dictionary = S["G"][gi]
 	var umano: bool = g["tipo"] == "umano"
-	if not S["ix"] and f[0] != "elimina_in_gioco" and f[0] != "elimina_per" and f[0] != "scarta_per" and f[0] != "schiera_cor":
+	if not S["ix"] and not (f[0] == "tech" and S["blt"]) and f[0] != "elimina_in_gioco" and f[0] != "elimina_per" and f[0] != "scarta_per" and f[0] != "schiera_cor":
 		return
 	match f[0]:
 		"mercantile":

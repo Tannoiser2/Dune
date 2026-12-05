@@ -424,7 +424,18 @@ func aggiorna(stato: Dictionary) -> void:
 		con_up = S.get("up", false)
 		mat_tabellone.albedo_texture = load("res://assets/img/up/tabellone.webp" if con_up else "res://assets/img/tabellone.webp")
 	if con_up:
+		var amb_up: bool = S.get("blt", false)
+		if amb_up != con_amb:
+			con_amb = amb_up
+			piano_amb.visible = amb_up
+			centro.x = 1.3 if amb_up else 0.0
+			dist = 30.5 if amb_up else 28.5
+			_camera()
+		piano_ix.visible = false
+		con_ix = false
 		_aggiorna_up()
+		if amb_up:
+			_pile_tech()
 		return
 	if S.get("ix", false) != con_ix:
 		con_ix = S.get("ix", false)
@@ -640,8 +651,9 @@ func _verme(pos: Vector3, c: Color) -> void:
 	if mesh_verme != null:
 		var m := MeshInstance3D.new()
 		m.mesh = mesh_verme
-		m.material_override = _mat(Color(0.62, 0.5, 0.36), 0.7)
+		m.material_override = _mat(Color(0.4, 0.3, 0.2), 0.9)
 		m.scale = Vector3(1.1, 1.1, 1.1)
+		m.rotation_degrees = Vector3(0, 35, 0)
 		m.position = pos + Vector3(0, 0.05, 0)
 		pezzi.add_child(m)
 		return

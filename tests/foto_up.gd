@@ -34,6 +34,7 @@ func _giro() -> void:
 	main._menu()
 	await scatta("1_menu")
 	main.scelte["choam"] = true
+	main.scelte["tec_up"] = true
 	main._menu_solitario()
 	await scatta("2_solitario")
 	main.scelte["n"] = 2
@@ -55,6 +56,8 @@ func _giro() -> void:
 		if a["t"] == "rivela" and az.size() > 1:
 			a = az[rng.randi() % az.size()]
 		m.fai(a)
+	m.S["G"][0]["vermi"] = 2
+	m.S["G"][1]["vermi"] = 1
 	main._dopo_mossa()
 	await scatta("6_avanti")
 	main.tavolo.imposta_2d(true)
@@ -73,6 +76,9 @@ func _giro() -> void:
 	await scatta("9_vinti")
 	main._finestra_contratti()
 	await scatta("a_contratti")
+	UI.svuota(main.strato_dialogo)
+	main._finestra_tech()
+	await scatta("a2_tech")
 	UI.svuota(main.strato_dialogo)
 	for k in 3000:
 		if m.S["attesa"] == null or m.S["attesa"]["tipo"] == "fine":

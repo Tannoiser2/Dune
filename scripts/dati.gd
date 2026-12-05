@@ -252,6 +252,8 @@ static func carta(id: String) -> Dictionary:
 			return DatiUp.IMPERO[id]
 		if DatiUp.IMPERO_CHOAM.has(id):
 			return DatiUp.IMPERO_CHOAM[id]
+		if DatiBl.IMPERO_TECH.has(id):
+			return DatiBl.IMPERO_TECH[id]
 		return DatiUp.ALTRE.get(id, {})
 	if IMPERO.has(id):
 		return IMPERO[id]
@@ -273,6 +275,8 @@ static func carta(id: String) -> Dictionary:
 
 static func file_carta(id: String) -> String:
 	if up:
+		if DatiBl.IMPERO_TECH.has(id):
+			return "res://assets/img/bl/%s.webp" % DatiBl.IMPERO_TECH[id]["f"]
 		return "res://assets/img/up/%s.webp" % carta(id).get("f", "")
 	if IMPERO.has(id):
 		return "res://assets/img/carte/imp_%02d.webp" % IMPERO[id]["img"]
@@ -294,6 +298,8 @@ static func file_carta(id: String) -> String:
 
 static func intrigo(id: String) -> Dictionary:
 	if up:
+		if DatiBl.INTRIGHI_TECH.has(id):
+			return DatiBl.INTRIGHI_TECH[id]
 		return DatiUp.INTRIGHI[id] if DatiUp.INTRIGHI.has(id) else DatiUp.INTRIGHI_CHOAM.get(id, {})
 	if INTRIGHI.has(id):
 		return INTRIGHI[id]
@@ -307,6 +313,8 @@ static func intrigo(id: String) -> Dictionary:
 
 static func file_intrigo(id: String) -> String:
 	if up:
+		if DatiBl.INTRIGHI_TECH.has(id):
+			return "res://assets/img/bl/%s.webp" % DatiBl.INTRIGHI_TECH[id]["f"]
 		return "res://assets/img/up/%s.webp" % intrigo(id).get("f", "")
 	if INTRIGHI.has(id):
 		return "res://assets/img/carte/int_%02d.webp" % INTRIGHI[id]["img"]
@@ -479,18 +487,20 @@ static func mazzo_intrighi() -> Array:
 
 ## Tessere Tecnologia di Ascesa di Ix e del Modulo Tecnologia di Bloodlines
 static func tech(id: String) -> Dictionary:
-	return DatiIx.TECH[id] if DatiIx.TECH.has(id) else DatiBl.TECH[id]
+	if DatiIx.TECH.has(id):
+		return DatiIx.TECH[id]
+	return DatiBl.TECH[id] if DatiBl.TECH.has(id) else DatiBl.TECH_UP.get(id, {})
 
 static func file_tech(id: String) -> String:
 	if DatiIx.TECH.has(id):
 		return DatiIx.file_tech(id)
-	return "res://assets/img/bl/tech_%02d.webp" % DatiBl.TECH[id]["f"]
+	return "res://assets/img/bl/tech_%02d.webp" % tech(id)["f"]
 
 ## Un Rivale può acquisire solo le tessere con il suo contrassegno
 static func tech_rivale(id: String) -> bool:
 	if DatiIx.TECH.has(id):
 		return DatiIx.TECH[id]["f"] in DatiIx.TECH_RIVALI
-	return DatiBl.TECH[id]["riv"]
+	return tech(id).get("riv", false)
 
 static func conflitti_per_livello() -> Dictionary:
 	var liv := {1: [], 2: [], 3: []}

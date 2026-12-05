@@ -169,6 +169,17 @@ const TECH := {
 	"globi_luminosi": {"nome": "Globi Luminosi", "costo": 2, "acq": [["infl", "scelta"]], "riv": true, "testo": "Puoi guardare la prima carta del tuo mazzo in qualsiasi momento.", "f": 15},
 	"caveau_genetico": {"nome": "Caveau Genetico", "costo": 2, "acq": [["oppure", [["intrigo", 1]], [["pesca", 1]]]], "riv": true, "testo": "I tuoi Intrighi non possono essere rubati, a meno che tu non ne abbia cinque o più.", "f": 16},
 }
+## Tessere del Modulo Tecnologia che si usano solo con Uprising (spie, contratti, icone di battaglia)
+const TECH_UP := {
+	"droni_spia": {"nome": "Droni Spia", "costo": 5, "acq": [["spia"], ["spia"]], "riv": true, "gira": true, "uso": [["solari", 1], ["sp", "droni_spia"]], "testo": "Gira la tessera: 1 solari e, se in questo turno hai richiamato una Spia, elimina una carta.", "f": 2},
+	"analisi_dati": {"nome": "Analisi Avanzata dei Dati", "costo": 3, "riv": false, "elimina_spia": true, "gira": true, "uso": [["intrigo", 1]], "testo": "Per acquisirla elimini una tua Spia dal tabellone. Gira la tessera: pesca 1 Intrigo.", "f": 9},
+	"armi_vietate": {"nome": "Armi Proibite", "costo": 2, "acq": [["muro"], ["truppe", 1]], "riv": false, "testo": "Turno di Rivelazione, devi scegliere: 3 spade e perdi 1 influenza, oppure perdi tutta la spezia ed elimina questa tessera.", "f": 11},
+	"panottico": {"nome": "Panottico", "costo": 5, "riv": true, "testo": "Turno di Rivelazione: piazza 1 Spia e recluta 1 truppa. Fine partita: 1 influenza presso ogni Fazione dove ne hai 1 o meno.", "f": 12},
+	"flotta_ornitotteri": {"nome": "Flotta di Ornitotteri", "costo": 4, "acq": [["truppe", 2]], "riv": true, "testo": "Tutte le tue icone di battaglia sono Ornitotteri.", "f": 13},
+	"trasporti_choam": {"nome": "Trasporti CHOAM", "costo": 6, "acq": [["contratto"]], "riv": false, "choam": true, "testo": "Quando completi un contratto: pesca 1 carta. Fine partita: 1 Punto Vittoria se hai completato quattro o più contratti.", "f": 17},
+}
+## Tessere del modulo che con Uprising non si usano (servono i Comandanti Sardaukar di Bloodlines)
+const TECH_NO_UP := ["lame_plastacciaio", "alto_comando"]
 ## Carta Impero del modulo (2 copie)
 const IMPERO_TECH := {
 	"ambasciatrice_ix": {"nome": "Ambasciatrice Ixiana", "costo": 4, "fz": [], "ic": ["land"], "ag": [["spezia", 1]], "riv": [["pers", 1], ["se", "tech:2", [["infl", "scelta"]]]], "n": 2, "f": "imp_tech"},

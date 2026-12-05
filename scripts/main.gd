@@ -35,7 +35,7 @@ var codice_stanza := ""
 var url_stanza := ""
 var qr_dati := ""
 var diario_aperto := false
-var scelte := {"leader": "paul", "diff": "mercenario", "n": 2, "leader_l": ["paul", "leto", "barone", "rabban"], "ix": false, "imm": false, "bl": false, "blt": false, "trag": 10,
+var scelte := {"leader": "paul", "diff": "mercenario", "n": 2, "leader_l": ["paul", "leto", "barone", "rabban"], "ix": false, "imm": false, "bl": false, "blt": false, "tec_up": false, "trag": 10,
 	"gioco": "base", "choam": false, "rivali": ["r_margot", "r_staban"], "rivale2": "r_gurney", "diff_up": "sardaukar"}
 var dialogo_chiave := ""
 var rng := RandomNumberGenerator.new()
@@ -61,6 +61,7 @@ func _ready() -> void:
 	scelte["blt"] = scelte["bl"] and str(par.get("blt", "")) == "1"
 	var entra_subito: String = str(par.get("entra", ""))
 	scelte["choam"] = str(par.get("choam", "")) == "1"
+	scelte["tec_up"] = str(par.get("blt", "")) == "1"
 	if str(par.get("up", "")) == "1":
 		_usa_gioco("up")
 	Dati.bl = scelte["bl"]
@@ -240,7 +241,10 @@ func _interruttore_ix(rifai: Callable, larg := 270.0, px := 19) -> HBoxContainer
 		r.add_child(UI.bottone("Modulo CHOAM: %s" % ("SI" if scelte["choam"] else "NO"), func():
 			scelte["choam"] = not scelte["choam"]
 			_usa_gioco("up")
-			rifai.call(), larg * 1.4, px, UI.ORO if scelte["choam"] else UI.GRIGIO))
+			rifai.call(), larg * 1.1, px, UI.ORO if scelte["choam"] else UI.GRIGIO))
+		r.add_child(UI.bottone("Modulo Tecnologia: %s" % ("SI" if scelte["tec_up"] else "NO"), func():
+			scelte["tec_up"] = not scelte["tec_up"]
+			rifai.call(), larg * 1.1, px, UI.ORO if scelte["tec_up"] else UI.GRIGIO))
 		return r
 	larg *= 0.76
 	if scelte["trag"] == 12 and not scelte["ix"]:
@@ -536,7 +540,7 @@ func _url_online() -> String:
 ## Parametri dell'indirizzo che dicono al telefono o all'ospite quale gioco e quali espansioni ci sono
 func _parametri_gioco() -> String:
 	if scelte["gioco"] == "up":
-		return "&up=1" + ("&choam=1" if scelte["choam"] else "")
+		return "&up=1" + ("&choam=1" if scelte["choam"] else "") + ("&blt=1" if scelte["tec_up"] else "")
 	return ("&ix=1" if scelte["ix"] else "") + ("&imm=1" if scelte["imm"] else "") + ("&bl=1" if scelte["bl"] else "") + ("&blt=1" if scelte["bl"] and scelte["blt"] else "")
 
 func _avvia_online() -> void:
@@ -763,7 +767,7 @@ func _avvia(cfg: Dictionary) -> void:
 		cfg["ix"] = false
 		cfg["imm"] = false
 		cfg["bl"] = false
-		cfg["blt"] = false
+		cfg["blt"] = scelte["tec_up"]
 		cfg["traguardo"] = 10
 		if not cfg.has("rivale"):
 			cfg["rivale"] = scelte["rivale2"]
@@ -1044,10 +1048,12 @@ func _disegna_destra() -> void:
 				tu += "   Uncini"
 			if S["choam"]:
 				tu += "   Contratti %d (fatti %d)" % [g["contratti"].size(), g["completati"].size()]
+			if S.get("blt", false) and not g["tech"].is_empty():
+				tu += "   Tecnologie %d" % g["tech"].size()
 			var icone := []
 			for vv in g["vinti"]:
 				if vv["su"]:
-					icone.append(DatiUp.NOME_ICONA_BATTAGLIA[vv["icona"]])
+					icone.append(DatiUp.NOME_ICONA_BATTAGLIA[m._icona(gi, vv)])
 			if not icone.is_empty():
 				tu += "   " + ", ".join(icone)
 			var lu := UI.testo(tu, 15, Color(0.85, 0.8, 0.6))

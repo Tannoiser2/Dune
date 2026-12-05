@@ -15,6 +15,7 @@ func _init() -> void:
 	var vermi := 0
 	var contratti := 0
 	var abbinati := 0
+	var tessere := {}
 	print("via")
 	for conf in [["solitario", 1], ["locale", 2], ["locale", 3], ["locale", 4]]:
 		for p in n:
@@ -27,7 +28,7 @@ func _init() -> void:
 				gioc.append({"nome": "G%d" % (k + 1), "leader": ld[(p + k * 3) % ld.size()]})
 			var rv: Array = DatiUp.ORDINE_RIVALI
 			var diff: String = DatiUp.DIFFICOLTA.keys()[p % 4]
-			var m := Motore.nuova({"up": true, "choam": choam, "modo": conf[0], "giocatori": gioc, "rivali": [rv[p % 10], rv[(p + 3) % 10]],
+			var m := Motore.nuova({"up": true, "choam": choam, "blt": p % 3 != 0, "modo": conf[0], "giocatori": gioc, "rivali": [rv[p % 10], rv[(p + 3) % 10]],
 				"rivale": rv[(p + 5) % 10], "difficolta": diff, "seme": 2000 + p * 7 + conf[1]})
 			var rng := RandomNumberGenerator.new()
 			rng.seed = p * 37 + conf[1]
@@ -68,7 +69,7 @@ func _init() -> void:
 				var sul := 0
 				for p2 in m.S["spie"]:
 					sul += m.S["spie"][p2].count(gi)
-				if sul + g["spie"] != 3:
+				if sul + g["spie"] + int(g.get("spie_via", 0)) != 3:
 					print("ERRORE spie: ", g["nome"], " ", sul, " ", g["spie"])
 					errori += 1
 				for r in ["solari", "spezia", "acqua", "pv"]:
@@ -76,6 +77,8 @@ func _init() -> void:
 						print("ERRORE risorsa negativa: ", g["nome"], " ", r)
 						errori += 1
 				contratti += g["completati"].size()
+				for t in g["tech"]:
+					tessere[t] = tessere.get(t, 0) + 1
 				for v in g["vinti"]:
 					if not v["su"]:
 						abbinati += 1
@@ -87,6 +90,7 @@ func _init() -> void:
 			vittorie["umano" if m.S["G"][cl[0]]["tipo"] == "umano" else "rivale"] += 1
 	print("partite finite: %d, round medi: %.1f, vittorie: %s, errori: %d" % [conta, float(somma_round) / max(1, conta), vittorie, errori])
 	print("leader usati: ", usati, " - partite con vermi: ", vermi, " - contratti completati: ", contratti, " - carte abbinate: ", abbinati)
+	print("tessere Tecnologia acquisite: ", tessere)
 	Dati.up = true
 	Dati.choam = true
 	print("mazzi: impero %d, intrighi %d, hagal solitario %d, hagal due %d" % [Dati.mazzo_impero().size(), Dati.mazzo_intrighi().size(), Dati.mazzo_hagal(1).size(), Dati.mazzo_hagal(2).size()])

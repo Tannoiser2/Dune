@@ -188,6 +188,34 @@ TB|30,58,425,85
 # bl/tech_01
 0|Il tuo Anello con Sigillo
 1|ha anche queste icone:
+# bl/tech_02
+0|{175}Se hai richiamato
+1|{175}una Spia nel turno:
+# bl/tech_09
+0|Per acquisirla
+1|devi eliminare una tua
+2|Spia dal tabellone.
+3+4|(Rimettila nella scatola.)
+# bl/tech_11
+0|{190}Turno di Rivelazione:
+1|Devi scegliere:
+2|Perdi tutta la spezia
+3|ed elimina la tessera.
+# bl/tech_12
+0|Turno di Rivelazione:
+1|Fine partita:
+2+3+4|Ottieni 1 Influenza presso ogni Fazione dove hai 1 Influenza o meno.
+# bl/tech_13
+0|Tutte le tue icone
+1|{150}di battaglia sono
+# bl/tech_17
+0|Quando completi
+1|un contratto:
+2|Fine partita:
+3|>Vale
+4|<se hai
+5|completato quattro
+6|o più contratti.
 # bl/tech_03
 0+1+2|Per ogni carta Intrigo che peschi o rubi nel tuo turno:
 3|Schierala nel Conflitto.
