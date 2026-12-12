@@ -20,6 +20,7 @@ var giro := 0.0
 var alza := 1.12
 # gesti
 var tocchi := {}
+var tocco := ToccoMappa.new()
 var mosso := 0.0
 var premuto := false
 var destro := false
@@ -195,41 +196,26 @@ func _camera() -> void:
 
 # ------------------------------------------------------------------ gesti: mouse e dita
 func _gui_input(e: InputEvent) -> void:
-	if e is InputEventScreenTouch:
-		if e.pressed:
-			tocchi[e.index] = e.position
-			if tocchi.size() == 1:
-				mosso = 0.0
+	# dita: un dito sposta, due dita pizzicano (zoom), girano la vista nello stesso verso delle dita
+	# e, salendo o scendendo insieme, la inclinano; dopo un gesto a due dita il dito rimasto
+	# non sposta la mappa finché non si alzano tutte le dita
+	var g := tocco.evento(e)
+	if not g.is_empty():
+		if g["clic"]:
+			_tocco(g["centro"])
+		dist /= g["zoom"]
+		if not due_d:
+			giro += g["ruota"]                 # la mappa gira come le dita
+			alza += g["inclina"] * 0.004       # due dita che salgono: vista più radente
+		if g["sposta"] != Vector2.ZERO:
+			_sposta(g["sposta"])
 		else:
-			var era_uno: bool = tocchi.size() == 1
-			tocchi.erase(e.index)
-			if era_uno and mosso < 14.0:
-				_tocco(e.position)
-		accept_event()
-	elif e is InputEventScreenDrag:
-		if tocchi.size() >= 2 and tocchi.has(e.index):
-			var ids := tocchi.keys()
-			var a: Vector2 = tocchi[ids[0]]
-			var b: Vector2 = tocchi[ids[1]]
-			tocchi[e.index] = e.position
-			var a2: Vector2 = tocchi[ids[0]]
-			var b2: Vector2 = tocchi[ids[1]]
-			# pizzico: zoom; torsione: rotazione; due dita insieme: inclinazione
-			var prima := a.distance_to(b)
-			var dopo := a2.distance_to(b2)
-			if prima > 1.0:
-				dist *= prima / max(1.0, dopo)
-			if not due_d:
-				giro -= (b - a).angle_to(b2 - a2)
-				alza += ((a2.y + b2.y) - (a.y + b.y)) * 0.002
-			mosso += 99.0
 			_camera()
-		elif tocchi.has(e.index):
-			tocchi[e.index] = e.position
-			mosso += e.relative.length()
-			_sposta(e.relative)
 		accept_event()
-	elif e is InputEventMouseButton:
+		return
+	if ToccoMappa.mouse_finto(e):
+		return   # il mouse simulato dal tocco tace: il tocco è già gestito sopra
+	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
 			dist *= 0.9
 			_camera()
