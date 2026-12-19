@@ -63,6 +63,7 @@ func _prepara(cfg: Dictionary) -> void:
 		if not DatiUp.LEADER.has(ld):
 			ld = "muaddib"
 		S["G"].append(_giocatore_up(u.get("nome", "Giocatore %d" % (i + 1)), "umano", ld, Dati.COLORI[i]))
+		S["G"][i]["ia"] = u.get("ia", false)
 		i += 1
 	var diff: Dictionary = DatiUp.DIFFICOLTA.get(S["difficolta"], DatiUp.DIFFICOLTA["sardaukar"])
 	var riv: Array = []

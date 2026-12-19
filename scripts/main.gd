@@ -19,6 +19,7 @@ var box_azioni: HBoxContainer
 var lab_messaggio: Label
 var carta_scelta := -1
 const PAUSA_RIVALE := 1.1        # secondi fra un turno dei Rivali e il successivo
+const PAUSA_IA := 0.9            # secondi prima di ogni mossa di un giocatore IA
 var codice_salva := ""          # codice per riprendere la partita da un altro dispositivo
 var chiesto_remoto := false
 var carta_innesto := -1          # seconda carta della coppia innestata (Immortalità)
@@ -35,7 +36,7 @@ var codice_stanza := ""
 var url_stanza := ""
 var qr_dati := ""
 var diario_aperto := false
-var scelte := {"leader": "paul", "diff": "mercenario", "n": 2, "leader_l": ["paul", "leto", "barone", "rabban"], "ix": false, "imm": false, "bl": false, "blt": false, "tec_up": false, "trag": 10,
+var scelte := {"leader": "paul", "diff": "mercenario", "n": 2, "leader_l": ["paul", "leto", "barone", "rabban"], "ia_l": [false, false, false, false], "avv_ia": false, "n_ia": 2, "ia_tv": 0, "ix": false, "imm": false, "bl": false, "blt": false, "tec_up": false, "trag": 10,
 	"gioco": "base", "choam": false, "rivali": ["r_margot", "r_staban"], "rivale2": "r_gurney", "diff_up": "sardaukar"}
 var dialogo_chiave := ""
 var rng := RandomNumberGenerator.new()
@@ -303,13 +304,16 @@ func _menu_solitario() -> void:
 	var l: Dictionary = Dati.leader(scelte["leader"])
 	v.add_child(UI.paragrafo("%s - %s: %s  Anello, %s: %s" % [l["nome"], l["ab"], l["ab_testo"], l["an"], l["an_testo"]], 960, 20))
 	v.add_child(_interruttore_ix(_menu_solitario))
-	v.add_child(UI.testo("Difficoltà", 24, UI.ORO))
+	v.add_child(_riga_avversari(_menu_solitario))
+	if not scelte["avv_ia"]:
+		v.add_child(UI.testo("Difficoltà dei Rivali", 24, UI.ORO))
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override("separation", 10)
 	for d in Dati.DIFFICOLTA:
 		var b := UI.bottone(Dati.DIFFICOLTA[d]["nome"], func(): scelte["diff"] = d; _menu_solitario(), 236, 19, UI.ORO if d == scelte["diff"] else UI.GRIGIO)
 		r.add_child(b)
-	v.add_child(r)
+	if not scelte["avv_ia"]:
+		v.add_child(r)
 	var r2 := HBoxContainer.new()
 	r2.add_theme_constant_override("separation", 14)
 	r2.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -331,7 +335,7 @@ func _menu_solitario_up() -> void:
 	var c2 := VBoxContainer.new()
 	c2.add_theme_constant_override("separation", 8)
 	r0.add_child(c2)
-	c2.add_child(UI.testo("I due Rivali", 24, UI.ORO))
+	c2.add_child(UI.testo("I due Rivali" if not scelte["avv_ia"] else "I due Rivali (solo contro i Rivali)", 24, UI.ORO if not scelte["avv_ia"] else UI.GRIGIO))
 	var gr := GridContainer.new()
 	gr.columns = 5
 	gr.add_theme_constant_override("h_separation", 6)
@@ -349,12 +353,14 @@ func _menu_solitario_up() -> void:
 	c2.add_child(gr)
 	var l: Dictionary = Dati.leader(scelte["leader"])
 	v.add_child(UI.paragrafo("%s - %s: %s  Anello, %s: %s" % [l["nome"], l["ab"], l["ab_testo"], l["an"], l["an_testo"]], 1100, 18))
+	v.add_child(_riga_avversari(_menu_solitario_up))
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override("separation", 10)
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
 	for d in DatiUp.DIFFICOLTA:
 		r.add_child(UI.bottone(DatiUp.DIFFICOLTA[d]["nome"], func(): scelte["diff_up"] = d; _menu_solitario_up(), 250, 18, UI.ORO if d == scelte["diff_up"] else UI.GRIGIO))
-	v.add_child(r)
+	if not scelte["avv_ia"]:
+		v.add_child(r)
 	v.add_child(_interruttore_ix(_menu_solitario_up))
 	var r2 := HBoxContainer.new()
 	r2.add_theme_constant_override("separation", 14)
@@ -363,7 +369,26 @@ func _menu_solitario_up() -> void:
 	r2.add_child(UI.bottone("Comincia la partita", _avvia_solitario, 380, 28))
 	v.add_child(r2)
 
+## Riga del solitario: contro i Rivali della Casa di Hagal o contro giocatori IA (1-3)
+func _riga_avversari(rifai: Callable) -> HBoxContainer:
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 10)
+	r.alignment = BoxContainer.ALIGNMENT_CENTER
+	r.add_child(UI.bottone("Contro i Rivali", func(): scelte["avv_ia"] = false; rifai.call(), 250, 18, UI.GRIGIO if scelte["avv_ia"] else UI.ORO))
+	for n in [1, 2, 3]:
+		var t := "Contro %d IA" % n
+		r.add_child(UI.bottone(t, func(): scelte["avv_ia"] = true; scelte["n_ia"] = n; rifai.call(), 200, 18,
+			UI.ORO if scelte["avv_ia"] and scelte["n_ia"] == n else UI.GRIGIO))
+	return r
+
 func _avvia_solitario() -> void:
+	if scelte["avv_ia"]:
+		var g := [{"nome": "Tu", "leader": scelte["leader"]}]
+		_aggiungi_ia(g, scelte["n_ia"])
+		tv = false
+		remoti = {}
+		_avvia({"modo": "locale", "giocatori": g, "seme": rng.randi(), "ix": scelte["ix"], "imm": scelte["imm"], "bl": scelte["bl"]})
+		return
 	if scelte["gioco"] == "up":
 		tv = false
 		remoti = {}
@@ -412,8 +437,11 @@ func _menu_locale() -> void:
 			var k: int = Dati.ordine_leader().find(scelte["leader_l"][i])
 			scelte["leader_l"][i] = Dati.ordine_leader()[(k + 1) % Dati.ordine_leader().size()]
 			_menu_locale(), 520, 22, UI.SABBIA))
+		riga.add_child(UI.bottone("IA" if scelte["ia_l"][i] else "Umano", func():
+			scelte["ia_l"][i] = not scelte["ia_l"][i]
+			_menu_locale(), 160, 22, UI.ORO if scelte["ia_l"][i] else UI.GRIGIO))
 		v.add_child(riga)
-	v.add_child(UI.paragrafo("Tocca il nome del Leader per cambiarlo.", 900, 18, UI.GRIGIO))
+	v.add_child(UI.paragrafo("Tocca il nome del Leader per cambiarlo; tocca «Umano» per affidare quel posto all'IA.", 900, 18, UI.GRIGIO))
 	var r2 := HBoxContainer.new()
 	r2.add_theme_constant_override("separation", 14)
 	r2.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -421,7 +449,9 @@ func _menu_locale() -> void:
 	r2.add_child(UI.bottone("Comincia la partita", func():
 		var g := []
 		for i in scelte["n"]:
-			g.append({"nome": "Giocatore %d" % (i + 1), "leader": scelte["leader_l"][i]})
+			var ia: bool = scelte["ia_l"][i]
+			var nm := ("%s (IA)" % Dati.leader(scelte["leader_l"][i])["nome"].split(" ")[0]) if ia else "Giocatore %d" % (i + 1)
+			g.append({"nome": nm, "leader": scelte["leader_l"][i], "ia": ia})
 		tv = false
 		remoti = {}
 		_avvia({"modo": "locale", "giocatori": g, "seme": rng.randi(), "ix": scelte["ix"], "imm": scelte["imm"], "bl": scelte["bl"]}), 380, 28))
@@ -466,12 +496,13 @@ func _lobby() -> void:
 	if lobby.is_empty():
 		c.add_child(UI.paragrafo("Da 1 a 4 telefoni. Con un solo telefono si gioca in solitario contro i Rivali; in due c'è %s." % ("un Rivale" if scelte["gioco"] == "up" else "la Casa di Hagal"), 520, 19, UI.GRIGIO))
 	c.add_child(_interruttore_ix(_lobby, 168.0, 14))
+	c.add_child(_bottone_ia_stanza(_lobby, lobby.size()))
 	var r2 := HBoxContainer.new()
 	r2.add_theme_constant_override("separation", 14)
 	r2.alignment = BoxContainer.ALIGNMENT_CENTER
 	r2.add_child(UI.bottone("Indietro", func(): rete.chiudi(); _menu(), 220, 26, UI.SABBIA))
 	var b := UI.bottone("Comincia la partita", _avvia_tv, 380, 28)
-	b.disabled = lobby.is_empty() or lobby.size() > 4
+	b.disabled = lobby.is_empty() or lobby.size() + scelte["ia_tv"] > 4
 	r2.add_child(b)
 	v.add_child(r2)
 
@@ -525,14 +556,24 @@ func _lobby_online() -> void:
 	d.add_child(UI.testo("Il tuo Leader", 22, UI.ORO))
 	d.add_child(_griglia_leader(scelte["leader"], func(id): scelte["leader"] = id; _lobby_online()))
 	v.add_child(_interruttore_ix(_lobby_online, 168.0, 14))
+	v.add_child(_bottone_ia_stanza(_lobby_online, lobby.size() + 1))
 	var r2 := HBoxContainer.new()
 	r2.add_theme_constant_override("separation", 14)
 	r2.alignment = BoxContainer.ALIGNMENT_CENTER
 	r2.add_child(UI.bottone("Indietro", func(): rete.chiudi(); _menu(), 220, 26, UI.SABBIA))
-	var b := UI.bottone("Comincia la partita" if not lobby.is_empty() else "Aspetto gli altri giocatori", _avvia_online, 380, 28)
-	b.disabled = lobby.is_empty() or lobby.size() > 3
+	var b := UI.bottone("Comincia la partita" if not lobby.is_empty() or scelte["ia_tv"] > 0 else "Aspetto gli altri giocatori", _avvia_online, 380, 28)
+	b.disabled = (lobby.is_empty() and scelte["ia_tv"] == 0) or lobby.size() + 1 + scelte["ia_tv"] > 4
 	r2.add_child(b)
 	v.add_child(r2)
+
+## Pulsante della stanza che aggiunge giocatori IA ai posti liberi
+func _bottone_ia_stanza(rifai: Callable, umani: int) -> Button:
+	var posti: int = max(0, 4 - umani)
+	if scelte["ia_tv"] > posti:
+		scelte["ia_tv"] = posti
+	return UI.bottone("Giocatori IA: %d" % scelte["ia_tv"], func():
+		scelte["ia_tv"] = 0 if scelte["ia_tv"] >= posti else scelte["ia_tv"] + 1
+		rifai.call(), 300, 18, UI.ORO if scelte["ia_tv"] > 0 else UI.GRIGIO)
 
 func _url_online() -> String:
 	return url_stanza.replace("telefono.html?s=", "index.html?entra=") + _parametri_gioco()
@@ -560,6 +601,7 @@ func _avvia_online() -> void:
 		g.append({"nome": lobby[uid]["nome"], "leader": led})
 		remoti[i] = uid
 		i += 1
+	_aggiungi_ia(g, scelte["ia_tv"])
 	tv = false
 	online = true
 	vista = 0
@@ -678,6 +720,7 @@ func _avvia_tv() -> void:
 		g.append({"nome": lobby[uid]["nome"], "leader": led})
 		remoti[i] = uid
 		i += 1
+	_aggiungi_ia(g, scelte["ia_tv"])
 	tv = true
 	if g.size() == 1 and scelte["gioco"] == "up":
 		_avvia({"modo": "solitario", "giocatori": g, "rivali": scelte["rivali"].duplicate(), "difficolta": scelte["diff_up"], "seme": rng.randi()})
@@ -850,6 +893,32 @@ func _dopo_mossa() -> void:
 	_ridisegna()
 	if m.S["attesa"] != null and m.S["attesa"]["tipo"] == "rivale":
 		_turno_rivale_tra_poco(contatore)
+	elif not ospite and m.S["attesa"] != null and m.S["attesa"]["tipo"] != "fine" and m.e_ia(m.S["attesa"]["g"]):
+		_turno_ia_tra_poco(contatore)
+
+## Le mosse dei giocatori IA: una alla volta, con una piccola pausa perché si veda cosa fanno
+func _turno_ia_tra_poco(quando: int) -> void:
+	get_tree().create_timer(PAUSA_IA).timeout.connect(func():
+		if m == null or contatore != quando or m.S["attesa"] == null or m.S["attesa"]["tipo"] == "fine" or not m.e_ia(m.S["attesa"]["g"]):
+			return
+		if strato_dialogo.get_child_count() > 0:
+			_turno_ia_tra_poco(quando)
+			return
+		var a := IA.scegli(m)
+		if not a.is_empty() and m.fai(a):
+			_dopo_mossa())
+
+## Aggiunge n giocatori IA con Leader liberi presi a caso
+func _aggiungi_ia(g: Array, n: int) -> void:
+	var liberi: Array = Dati.ordine_leader().duplicate()
+	for x in g:
+		liberi.erase(x.get("leader", ""))
+	liberi.shuffle()
+	for k in n:
+		if liberi.is_empty() or g.size() >= 4:
+			return
+		var id: String = liberi.pop_back()
+		g.append({"nome": "%s (IA)" % Dati.leader(id)["nome"].split(" ")[0], "leader": id, "ia": true})
 
 ## I turni dei Rivali avanzano da soli; se il giocatore ha aperto una finestra si aspetta che la chiuda
 func _turno_rivale_tra_poco(quando: int) -> void:
@@ -865,7 +934,7 @@ func _turno_rivale_tra_poco(quando: int) -> void:
 func _locale(gi: int) -> bool:
 	if ospite:
 		return gi == vista
-	return gi >= 0 and m.S["G"][gi]["tipo"] == "umano" and not remoti.has(gi)
+	return gi >= 0 and m.S["G"][gi]["tipo"] == "umano" and not remoti.has(gi) and not m.e_ia(gi)
 
 # ------------------------------------------------------------------ disegno
 func _ridisegna() -> void:
@@ -1204,7 +1273,7 @@ func _disegna_mano() -> void:
 	if att["tipo"] == "fine":
 		msg = "La partita è finita."
 	elif not tocca_a_me:
-		msg = ("Tocca a %s." if att["tipo"] == "rivale" or online or ospite else "In attesa di %s (dal telefono).") % m.nome(att["g"])
+		msg = ("Tocca a %s." if att["tipo"] == "rivale" or online or ospite or m.e_ia(att["g"]) else "In attesa di %s (dal telefono).") % m.nome(att["g"])
 	if vista < 0:
 		lab_messaggio.text = msg
 		return

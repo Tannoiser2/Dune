@@ -97,6 +97,7 @@ func _prepara(cfg: Dictionary) -> void:
 	var i := 0
 	for u in lista_umani:
 		S["G"].append(_nuovo_giocatore(u.get("nome", "Giocatore %d" % (i + 1)), "umano", u.get("leader", "paul"), Dati.COLORI[i]))
+		S["G"][i]["ia"] = u.get("ia", false)
 		i += 1
 	var diff: Dictionary = Dati.DIFFICOLTA.get(S["difficolta"], Dati.DIFFICOLTA["mercenario"])
 	if modo == "solitario":
@@ -217,6 +218,10 @@ func G(i: int) -> Dictionary:
 
 func nome(i: int) -> String:
 	return S["G"][i]["nome"]
+
+## Il giocatore è guidato dall'intelligenza artificiale?
+func e_ia(gi: int) -> bool:
+	return gi >= 0 and gi < S["G"].size() and S["G"][gi].get("ia", false)
 
 func umani() -> Array:
 	var l := []

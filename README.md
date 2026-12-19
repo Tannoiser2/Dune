@@ -30,6 +30,10 @@ Dal menu si sceglie anche il traguardo: 10 Punti Vittoria, 11 (variante dei soli
 
 La partita si riprende dal menu sullo stesso browser, oppure da un altro dispositivo con il codice di 6 lettere mostrato nella finestra Menu (salvataggio in `dune/campagne`).
 
+## Giocatori IA
+
+Nel solitario si può giocare contro i Rivali della Casa di Hagal oppure contro 1, 2 o 3 giocatori IA, che usano le stesse regole, carte e azioni di un giocatore vero. Nella partita sullo stesso schermo ogni posto può essere «Umano» o «IA»; nelle stanze con i telefoni e online il pulsante «Giocatori IA» riempie i posti liberi. Vale per il gioco base con le espansioni e per Uprising. Come ragiona l'IA e da dove vengono i suoi criteri: `docs/strategie_ia.md`.
+
 ## Uprising
 
 Dal menu (o con `?up=1` nell'indirizzo) si sceglie *Dune: Imperium – Uprising*, con il suo tabellone, le sue carte e i suoi Leader, tutto in italiano. Stesse modalità: solitario contro due Rivali (mazzo Hagal di Uprising, quattro difficoltà), stesso schermo, TV con i telefoni e partita online.
