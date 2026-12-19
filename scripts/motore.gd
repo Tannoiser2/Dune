@@ -174,23 +174,7 @@ func _prepara(cfg: Dictionary) -> void:
 			if g["leader"] == "rabban":
 				g["spezia"] += 1
 				g["solari"] += 1
-			if g["leader"] == "yuna":
-				g["acqua"] = 0
-			g["ilesa"] = ""
-			g["ilesa_torna"] = ""
-			g["ilesa_turni"] = 0
-			g["fiuta"] = Dati.FAZIONI.duplicate() if g["leader"] == "tessia" else []
-			g["fiuta_n"] = 0
-			if g["leader"] == "yrkoon":
-				g["acqua"] = 0
-				g["mazzo"].erase("anello")
-				var nav: Array = DatiBl.NAVIGAZIONE.keys()
-				_mescola(nav)
-				g["nav_mano"] = nav.slice(0, 5)
-				S["coda"].append({"g": gi, "fx": [["_x", "nav_scegli"], ["_x", "nav_scegli"], ["_x", "nav_scegli"], ["_x", "nav_scegli"]], "ctx": {}})
-			if g["leader"] == "piter_bl":
-				g["contorti"] = DatiBl.CONTORTI.keys()
-				_mescola(g["contorti"])
+			_prepara_leader_esp(gi)
 			if modo == "solitario" and diff["extra_giocatore"]:
 				g["spezia"] += 1
 				g["solari"] += 1
@@ -306,8 +290,8 @@ func _influenza(gi: int, f: String, n: int) -> void:
 				_: _spingi(gi, Dati.BONUS_INFLUENZA[f] + [["infl", f]], {})
 		if g["leader"] == "yrkoon" and g["tipo"] == "umano" and g["nav_giocate"] < g["nav"].size():
 			var nid: String = g["nav"][g["nav_giocate"]]
-			_log("%s gioca una carta Navigazione: %s." % [g["nome"], DatiBl.NAVIGAZIONE[nid]["testo"]])
-			_spingi(gi, DatiBl.NAVIGAZIONE[nid]["fx"], {"fazione": f, "slot": g["nav_giocate"]})
+			_log("%s gioca una carta Navigazione: %s." % [g["nome"], DatiBl.nav(nid)["testo"]])
+			_spingi(gi, DatiBl.nav(nid)["fx"], {"fazione": f, "slot": g["nav_giocate"]})
 			g["nav_giocate"] += 1
 	if prima >= 2 and dopo < 2:
 		_pv(gi, -1)
@@ -385,7 +369,11 @@ func _cond(gi: int, c: String, ctx: Dictionary) -> bool:
 		"innestata":
 			return ctx.get("innestata", false)
 		"agente_imp":
-			return gi in S["caselle"]["cospirazione"] or gi in S["caselle"]["ricchezza"]
+			# un Agente su una casella dell'Imperatore (gioco base o Uprising)
+			for ci in Dati.ordine_caselle():
+				if Dati.casella(ci)["ic"] == "imp" and gi in S["caselle"][ci]:
+					return true
+			return false
 	return false
 
 func _avversari(gi: int) -> Array:
@@ -441,6 +429,8 @@ static func testo_uno(f: Array) -> String:
 		"corazzata": return "1 corazzata"
 		"nulla": return "niente"
 		"spia", "spia_libera", "spia_qui": return "piazza 1 Spia"
+		"spia_copertura": return "1 Spia con copertura profonda"
+		"elimina_in_gioco": return "elimina 1 carta in gioco"
 		"verme": return "evoca %d %s" % [f[1], "verme" if f[1] == 1 else "vermi"]
 		"muro": return "fai saltare il Muro Scudo"
 		"uncini": return "Uncini da Creatore"
@@ -460,6 +450,8 @@ static func testo_uno(f: Array) -> String:
 			if f[1] == "mentat_premio": return "il Mentat"
 			if f[1] == "dividendi": return "5 solari (1 a ogni avversario)"
 			if f[1] == "infiltrare": return "gli Agenti nemici non ti bloccano"
+			if f[1] == "spezia_da_tutti": return "1 spezia da ogni avversario"
+			if f[1] == "completa_uno": return "completa un tuo contratto"
 			return ""
 	return ""
 
@@ -1398,11 +1390,17 @@ func _numeri(da: int, a: int) -> Array:
 func _eliminata(gi: int, id: String) -> void:
 	_log("%s elimina %s." % [S["G"][gi]["nome"], Dati.carta(id)["nome"]])
 	_spingi(gi, Dati.carta(id).get("elim", []), {})
+	# Conte Hasimir Fenring (Bloodlines con Uprising): 1 solari ogni volta che elimina una carta
+	if S["G"][gi]["leader"] == "fenring" and S["G"][gi]["tipo"] == "umano":
+		S["G"][gi]["solari"] += 1
+		_log("Assassino: %s ottiene 1 solari." % S["G"][gi]["nome"])
 	if Dati.carta(id).get("scarico", false):
 		_spingi(gi, Dati.carta(id)["riv"], {"carta": id, "scarico": true})
 
 ## Carta scartata per un effetto: i riquadri con lo Scarico si attivano
 func _scartata(gi: int, id: String) -> void:
+	if Dati.carta(id).has("scartata"):
+		_spingi(gi, Dati.carta(id)["scartata"], {})
 	if Dati.carta(id).get("scarico", false):
 		_log("%s scarta %s: si attiva lo Scarico." % [S["G"][gi]["nome"], Dati.carta(id)["nome"]])
 		_spingi(gi, Dati.carta(id)["riv"], {"carta": id, "scarico": true})
@@ -1455,7 +1453,7 @@ func _speciale(gi: int, f: Array, ctx: Dictionary) -> void:
 	var g: Dictionary = S["G"][gi]
 	match f[1]:
 		"viaggi":
-			if S["riserva"]["viaggi_interstellari"] > 0:
+			if S["riserva"].get("viaggi_interstellari", 0) > 0:
 				S["riserva"]["viaggi_interstellari"] -= 1
 				g["scarti"].append("viaggi_interstellari")
 				_log("%s prende una carta Viaggi Interstellari." % g["nome"])
@@ -1769,8 +1767,9 @@ func _risposta(att: Dictionary, i: int) -> void:
 			for k in S["fila"].size():
 				if Dati.carta(S["fila"][k])["costo"] <= o["m"]:
 					op.append({"t": Dati.carta(S["fila"][k])["nome"], "da": "fila", "i": k, "id": S["fila"][k], "carta": S["fila"][k]})
-			if S["riserva"]["emissari"] > 0:
-				op.append({"t": "Emissari di Arrakis", "da": "ris", "i": 0, "id": "emissari", "carta": "emissari"})
+			var ris2: String = "preparare" if Dati.up else "emissari"
+			if S["riserva"].get(ris2, 0) > 0:
+				op.append({"t": Dati.carta(ris2)["nome"], "da": "ris", "i": 0, "id": ris2, "carta": ris2})
 			if not op.is_empty():
 				_chiedi(gi, "protocolli2", "Scegli la carta da acquisire", op, {"cima": o["m"] == 5})
 		"protocolli2":
@@ -2740,7 +2739,7 @@ func _speciale_ix(gi: int, f: Array, ctx: Dictionary) -> void:
 	var umano: bool = g["tipo"] == "umano"
 	match f[1]:
 		"prendi_viaggi":
-			if S["riserva"]["viaggi_interstellari"] > 0:
+			if S["riserva"].get("viaggi_interstellari", 0) > 0:
 				S["riserva"]["viaggi_interstellari"] -= 1
 				_acquisisci(gi, "viaggi_interstellari", false)
 		"doppiezza":
@@ -2782,8 +2781,9 @@ func _speciale_ix(gi: int, f: Array, ctx: Dictionary) -> void:
 			for k in S["fila"].size():
 				if Dati.carta(S["fila"][k])["costo"] <= 3:
 					op.append({"t": Dati.carta(S["fila"][k])["nome"], "da": "fila", "i": k, "id": S["fila"][k], "carta": S["fila"][k]})
-			if S["riserva"]["emissari"] > 0:
-				op.append({"t": "Emissari di Arrakis", "da": "ris", "i": 0, "id": "emissari", "carta": "emissari"})
+			var ris2: String = "preparare" if Dati.up else "emissari"
+			if S["riserva"].get(ris2, 0) > 0:
+				op.append({"t": Dati.carta(ris2)["nome"], "da": "ris", "i": 0, "id": ris2, "carta": ris2})
 			if umano and not op.is_empty():
 				_chiedi(gi, "protocolli2", "Coscrizione: scegli la carta da acquisire", op, {"cima": false})
 		"armamenti":
@@ -2885,8 +2885,8 @@ func _corazzate_dopo(gi: int) -> void:
 		return
 	var v: Dictionary = S["G"][vincitore]
 	var liberi := []
-	for c in ["bacino", "arrakeen", "carthag"]:
-		if S["cor_luogo"][c] == -1:
+	for c in ["bacino", "arrakeen", "carthag", "raffineria"]:
+		if S["cor_luogo"].has(c) and S["cor_luogo"][c] == -1:
 			liberi.append(c)
 	if v["tipo"] == "umano":
 		var op := []
@@ -3172,6 +3172,29 @@ func _risposta_imm(att: Dictionary, i: int) -> void:
 			g["richiama"] = ""
 
 # ================================================================== Bloodlines
+## Preparazione dei Leader di Ascesa di Ix e di Bloodlines (anche quando si gioca con Uprising)
+func _prepara_leader_esp(gi: int) -> void:
+	var g: Dictionary = S["G"][gi]
+	if g["leader"] == "yuna":
+		g["acqua"] = 0
+	g["ilesa"] = ""
+	g["ilesa_torna"] = ""
+	g["ilesa_turni"] = 0
+	g["fiuta"] = Dati.FAZIONI.duplicate() if g["leader"] == "tessia" else []
+	g["fiuta_n"] = 0
+	if g["leader"] == "yrkoon":
+		g["acqua"] = 0
+		g["mazzo"].erase("anello")
+		var nav: Array = DatiBl.NAVIGAZIONE.keys()
+		if Dati.up:
+			nav += DatiBl.NAVIGAZIONE_UP.keys()
+		_mescola(nav)
+		g["nav_mano"] = nav.slice(0, 5)
+		S["coda"].append({"g": gi, "fx": [["_x", "nav_scegli"], ["_x", "nav_scegli"], ["_x", "nav_scegli"], ["_x", "nav_scegli"]], "ctx": {}})
+	if g["leader"] == "piter_bl":
+		g["contorti"] = DatiBl.CONTORTI.keys()
+		_mescola(g["contorti"])
+
 func _prepara_bl() -> void:
 	var umani_n := 0
 	for g in S["G"]:
@@ -3182,8 +3205,12 @@ func _prepara_bl() -> void:
 				Dati.tuek = true
 				if not S["hagal"].is_empty() and not 300 in S["hagal"]:
 					S["hagal"].append(300)
+					if Dati.up:
+						S["hagal"].append(300)
 					_mescola(S["hagal"])
 	var lista: Array = (DatiBl.CASELLE_SARD_IX if S["ix"] else DatiBl.CASELLE_SARD).duplicate()
+	if Dati.up:
+		lista = (DatiUp.CASELLE_SARD_IX if S["ix"] else DatiUp.CASELLE_SARD).duplicate()
 	S["sard_caselle"] = lista.slice(0, 6 if S["G"].size() == 4 and _indice_hagal() == -1 else 5)
 	S["sard_banca"] = 1
 	S["ab_mazzo"] = DatiBl.mazzo_abilita()
@@ -3344,7 +3371,7 @@ func _flusso_bl(gi: int, f: Array, ctx: Dictionary) -> void:
 		"nav_scegli":
 			var op := []
 			for id in g["nav_mano"]:
-				op.append({"t": _maiuscola(DatiBl.NAVIGAZIONE[id]["testo"]), "id": id})
+				op.append({"t": _maiuscola(DatiBl.nav(id)["testo"]), "id": id})
 			_chiedi(gi, "nav_scegli", "Tracciare la rotta: scegli la carta Navigazione per il posto %d" % (g["nav"].size() + 1), op)
 		"dopo_rivela_bl":
 			if g["sard_conf"] > 0:

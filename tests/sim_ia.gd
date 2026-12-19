@@ -3,17 +3,20 @@ extends SceneTree
 func _init():
 	var args := OS.get_cmdline_user_args()
 	var n := int(args[0]) if args.size() > 0 else 4
-	var up := args.size() > 1 and args[1] == "up"
+	var up := args.size() > 1 and args[1].begins_with("up")
+	var esp := args.size() > 1 and args[1] == "upesp"
 	var vinte := 0
 	var tempo_tot := 0
 	var mosse_ia := 0
 	var errori := 0
 	for p in n:
 		var leaders := ["muaddib", "gurney", "feyd", "irulan"] if up else ["paul", "leto", "barone", "rabban"]
+		if esp:
+			leaders = ["rhombur", "tuek", "duncan", "yuna"]
 		var gg := []
 		for k in 3:
 			gg.append({"nome": "G%d" % k, "leader": leaders[k], "ia": k == (p % 3)})
-		var m := Motore.nuova({"up": up, "modo": "locale", "giocatori": gg, "seme": 100 + p})
+		var m := Motore.nuova({"up": up, "modo": "locale", "giocatori": gg, "seme": 100 + p, "ix": esp, "imm": esp, "bl": esp, "choam": esp})
 		var rng := RandomNumberGenerator.new()
 		rng.seed = p
 		var passi := 0

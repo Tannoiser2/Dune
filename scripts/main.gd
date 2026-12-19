@@ -192,6 +192,10 @@ func _usa_gioco(g: String) -> void:
 	scelte["gioco"] = g
 	Dati.up = g == "up"
 	Dati.choam = Dati.up and scelte["choam"]
+	Dati.ix = scelte["ix"]
+	Dati.imm = scelte["imm"]
+	Dati.bl = scelte["bl"]
+	Dati.blt = scelte["tec_up"] if Dati.up else (scelte["bl"] and scelte["blt"])
 	var l: Array = Dati.ordine_leader()
 	if not scelte["leader"] in l:
 		scelte["leader"] = l[0]
@@ -238,11 +242,15 @@ func _aiuto() -> void:
 	_anteprima("res://assets/img/up/aiuto.webp" if scelte["gioco"] == "up" else "res://assets/img/segnalini/aiuto.webp", [])
 
 ## Riga con i pulsanti che accendono o spengono le espansioni; rifà la pagina del menu
-func _interruttore_ix(rifai: Callable, larg := 270.0, px := 19) -> HBoxContainer:
+func _interruttore_ix(rifai: Callable, larg := 270.0, px := 19) -> Control:
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override("separation", 10)
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
 	if scelte["gioco"] == "up":
+		# Uprising: i suoi due moduli e, sotto, le espansioni che il regolamento permette di aggiungere
+		var due := VBoxContainer.new()
+		due.add_theme_constant_override("separation", 8)
+		due.add_child(r)
 		r.add_child(UI.bottone("Modulo CHOAM: %s" % ("SI" if scelte["choam"] else "NO"), func():
 			scelte["choam"] = not scelte["choam"]
 			_usa_gioco("up")
@@ -250,7 +258,16 @@ func _interruttore_ix(rifai: Callable, larg := 270.0, px := 19) -> HBoxContainer
 		r.add_child(UI.bottone("Modulo Tecnologia: %s" % ("SI" if scelte["tec_up"] else "NO"), func():
 			scelte["tec_up"] = not scelte["tec_up"]
 			rifai.call(), larg * 1.1, px, UI.ORO if scelte["tec_up"] else UI.GRIGIO))
-		return r
+		var r2 := HBoxContainer.new()
+		r2.add_theme_constant_override("separation", 10)
+		r2.alignment = BoxContainer.ALIGNMENT_CENTER
+		due.add_child(r2)
+		for e in [["ix", "Ascesa di Ix"], ["imm", "Immortalità"], ["bl", "Bloodlines"]]:
+			r2.add_child(UI.bottone("%s: %s" % [e[1], "SI" if scelte[e[0]] else "NO"], func():
+				scelte[e[0]] = not scelte[e[0]]
+				_usa_gioco("up")
+				rifai.call(), larg * 0.76, px, UI.ORO if scelte[e[0]] else UI.GRIGIO))
+		return due
 	larg *= 0.76
 	if scelte["trag"] == 12 and not scelte["ix"]:
 		scelte["trag"] = 10
@@ -278,7 +295,7 @@ func _interruttore_ix(rifai: Callable, larg := 270.0, px := 19) -> HBoxContainer
 			rifai.call(), larg, px, UI.ORO if scelte[e[0]] else UI.GRIGIO))
 	return r
 
-func _griglia_leader(scelto: String, quando: Callable, solo_rivali := false) -> GridContainer:
+func _griglia_leader(scelto: String, quando: Callable, solo_rivali := false, quota := 0.85) -> GridContainer:
 	var g := GridContainer.new()
 	Dati.ix = scelte["ix"]
 	Dati.bl = scelte["bl"]
@@ -288,8 +305,13 @@ func _griglia_leader(scelto: String, quando: Callable, solo_rivali := false) -> 
 	var alt_l := 168.0 if quanti <= 8 else (118.0 if quanti <= 12 else 92.0)
 	g.columns = 4 if quanti <= 8 else 6
 	if Dati.up:
-		alt_l = 132.0
-		g.columns = 5
+		# con le espansioni i Leader sono molti: più colonne e carte più piccole, sempre senza scorrere.
+		# Le carte dei Leader sono orizzontali: la larghezza disponibile decide la grandezza.
+		g.columns = 5 if quanti <= 10 else 6
+		var righe: int = int(ceil(float(quanti) / g.columns))
+		var larg_disp: float = get_viewport().get_visible_rect().size.x * quota
+		alt_l = clampf((larg_disp / g.columns - 10.0) / 1.42, 64.0, 132.0)
+		alt_l = min(alt_l, 380.0 / righe)
 	g.add_theme_constant_override("h_separation", 10)
 	g.add_theme_constant_override("v_separation", 10)
 	for id in Dati.ordine_leader():
@@ -335,17 +357,19 @@ func _menu_solitario_up() -> void:
 	c1.add_theme_constant_override("separation", 8)
 	r0.add_child(c1)
 	c1.add_child(UI.testo("Il tuo Leader", 24, UI.ORO))
-	c1.add_child(_griglia_leader(scelte["leader"], func(id): scelte["leader"] = id; _menu_solitario_up()))
+	c1.add_child(_griglia_leader(scelte["leader"], func(id): scelte["leader"] = id; _menu_solitario_up(), false, 0.5))
 	var c2 := VBoxContainer.new()
 	c2.add_theme_constant_override("separation", 8)
 	r0.add_child(c2)
 	c2.add_child(UI.testo("I due Rivali" if not scelte["avv_ia"] else "I due Rivali (solo contro i Rivali)", 24, UI.ORO if not scelte["avv_ia"] else UI.GRIGIO))
 	var gr := GridContainer.new()
-	gr.columns = 5
+	var rivali_l: Array = Dati.ordine_rivali_up()
+	gr.columns = 5 if rivali_l.size() <= 10 else 8
+	var alt_r: float = clampf((get_viewport().get_visible_rect().size.x * 0.38 / gr.columns - 6.0) / 0.72, 80.0, 150.0)
 	gr.add_theme_constant_override("h_separation", 6)
 	gr.add_theme_constant_override("v_separation", 6)
-	for id in DatiUp.ORDINE_RIVALI:
-		var b := UI.carta(Dati.file_leader(id), 150, func():
+	for id in rivali_l:
+		var b := UI.carta(Dati.file_leader(id), alt_r, func():
 			var l: Array = scelte["rivali"]
 			if id in l:
 				return
@@ -423,9 +447,10 @@ func _menu_locale() -> void:
 		rr.add_theme_constant_override("separation", 12)
 		rr.alignment = BoxContainer.ALIGNMENT_CENTER
 		rr.add_child(UI.testo("Rivale condiviso:", 22, UI.SABBIA))
-		rr.add_child(UI.bottone(DatiUp.RIVALI[scelte["rivale2"]]["nome"], func():
-			var k: int = DatiUp.ORDINE_RIVALI.find(scelte["rivale2"])
-			scelte["rivale2"] = DatiUp.ORDINE_RIVALI[(k + 1) % DatiUp.ORDINE_RIVALI.size()]
+		rr.add_child(UI.bottone(Dati.leader(scelte["rivale2"])["nome"], func():
+			var lr: Array = Dati.ordine_rivali_up()
+			var k: int = lr.find(scelte["rivale2"])
+			scelte["rivale2"] = lr[(k + 1) % lr.size()]
 			_menu_locale(), 460, 20, UI.SABBIA))
 		v.add_child(rr)
 	elif scelte["n"] == 2:
@@ -585,7 +610,7 @@ func _url_online() -> String:
 ## Parametri dell'indirizzo che dicono al telefono o all'ospite quale gioco e quali espansioni ci sono
 func _parametri_gioco() -> String:
 	if scelte["gioco"] == "up":
-		return "&up=1" + ("&choam=1" if scelte["choam"] else "") + ("&blt=1" if scelte["tec_up"] else "")
+		return "&up=1" + ("&choam=1" if scelte["choam"] else "") + ("&blt=1" if scelte["tec_up"] else "") + ("&ix=1" if scelte["ix"] else "") + ("&imm=1" if scelte["imm"] else "") + ("&bl=1" if scelte["bl"] else "")
 	return ("&ix=1" if scelte["ix"] else "") + ("&imm=1" if scelte["imm"] else "") + ("&bl=1" if scelte["bl"] else "") + ("&blt=1" if scelte["bl"] and scelte["blt"] else "")
 
 func _avvia_online() -> void:
@@ -813,9 +838,9 @@ func _avvia(cfg: Dictionary) -> void:
 	cfg["up"] = scelte["gioco"] == "up"
 	cfg["choam"] = scelte["choam"]
 	if cfg["up"]:
-		cfg["ix"] = false
-		cfg["imm"] = false
-		cfg["bl"] = false
+		cfg["ix"] = scelte["ix"]
+		cfg["imm"] = scelte["imm"]
+		cfg["bl"] = scelte["bl"]
 		cfg["blt"] = scelte["tec_up"]
 		cfg["traguardo"] = 10
 		if not cfg.has("rivale"):
@@ -965,6 +990,9 @@ func _ridisegna() -> void:
 			if _locale(gi):
 				vista = gi
 				break
+	tavolo.forze = []
+	for j in S["G"].size():
+		tavolo.forze.append(m.forza(j))
 	tavolo.aggiorna(S)
 	tavolo.evidenzia([])
 	_disegna_fila()
@@ -1130,12 +1158,22 @@ func _disegna_destra() -> void:
 		nome.custom_minimum_size.x = 250
 		nome.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		r1.add_child(nome)
+		# con 4+ giocatori e le espansioni di Uprising il leader sta sulla riga del nome
+		var stretto: bool = S.get("up", false) and (S["ix"] or S["imm"] or S["bl"]) and S["G"].size() >= 4
+		if stretto and g["tipo"] == "umano" and g["leader"] != "":
+			nome.custom_minimum_size.x = 80
+			nome.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			var bl0 := UI.testo(Dati.leader(g["leader"])["nome"] + (" - ha rivelato" if g["rivelato"] else ""), 15, UI.GRIGIO)
+			bl0.clip_text = true
+			bl0.custom_minimum_size.x = 120
+			bl0.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			r1.add_child(bl0)
 		if S["primo"] == gi:
 			r1.add_child(UI.icona("res://assets/img/segnalini/primo.webp", 30))
 		if g["tipo"] != "hagal":
 			r1.add_child(UI.testo("%d PV" % g["pv"], 26, UI.ORO, true))
 		v.add_child(r1)
-		if g["tipo"] == "umano" and g["leader"] != "":
+		if g["tipo"] == "umano" and g["leader"] != "" and not stretto:
 			var bl := UI.testo(Dati.leader(g["leader"])["nome"] + (" - ha rivelato" if g["rivelato"] else ""), 16, UI.GRIGIO)
 			bl.clip_text = true
 			bl.custom_minimum_size.x = larg - 40
@@ -1151,10 +1189,40 @@ func _disegna_destra() -> void:
 		v.add_child(r2)
 		var forza := m.forza(gi)
 		var t3 := "Guarnigione %d   Conflitto %d" % [g["guarn"], g["conf"]]
-		if g["conf"] > 0:
+		if forza > 0:
 			t3 += "   Forza %d" % forza
-		v.add_child(UI.testo(t3, 18, UI.SABBIA))
-		if S["bl"] and g["tipo"] != "hagal":
+		if not stretto:
+			v.add_child(UI.testo(t3, 18, UI.SABBIA))
+		# con Uprising e le espansioni i dettagli stanno in due righe compatte (il resto nelle finestre)
+		var compatto: bool = S.get("up", false) and (S["ix"] or S["imm"] or S["bl"])
+		if compatto and g["tipo"] != "hagal":
+			var pz := []
+			if stretto:
+				pz.append("Guarnigione %d" % g["guarn"])
+				pz.append("Conflitto %d" % g["conf"])
+				if forza > 0:
+					pz.append("Forza %d" % forza)
+			if S["ix"]:
+				pz.append("Mercantile %d" % g["mercantile"])
+				pz.append("Corazzate %d+%d" % [g["cor_guarn"], g["cor_conf"]])
+				pz.append("Negoziatori %d" % g["negoziatori"])
+			if S["bl"]:
+				pz.append("Comandanti %d+%d" % [g["sard_guarn"], g["sard_conf"]])
+			if S["imm"]:
+				pz.append("Tleilaxu %d/7" % g["tleilaxu"])
+				pz.append("Esemplari %d" % g["esemplari"])
+			if S["ix"] or S.get("blt", false):
+				pz.append("Tecnologie %d" % g["tech"].size())
+			if g["leader"] == "chani_bl":
+				pz.append("Tattiche %d/8" % g["tattica"])
+			if g["leader"] == "yrkoon":
+				pz.append("Rotta %d/4" % g["nav_giocate"])
+			# lo spazio non separabile tiene insieme nome e numero quando la riga va a capo
+			for k in pz.size():
+				pz[k] = pz[k].replace(" ", "\u00a0")
+			var le := UI.paragrafo("   ".join(pz), larg - 30, 14, Color(0.8, 0.85, 0.65))
+			v.add_child(le)
+		if S["bl"] and g["tipo"] != "hagal" and not compatto:
 			var tb := "Comandanti %d+%d (scorta %d)" % [g["sard_guarn"], g["sard_conf"], g["sard_scorta"]]
 			var nomi := []
 			for ab in g["abilita"]:
@@ -1177,7 +1245,7 @@ func _disegna_destra() -> void:
 				tu += "   Uncini"
 			if S["choam"]:
 				tu += "   Contratti %d (fatti %d)" % [g["contratti"].size(), g["completati"].size()]
-			if S.get("blt", false) and not g["tech"].is_empty():
+			if S.get("blt", false) and not g["tech"].is_empty() and not compatto:
 				tu += "   Tecnologie %d" % g["tech"].size()
 			var icone := []
 			for vv in g["vinti"]:
@@ -1189,9 +1257,9 @@ func _disegna_destra() -> void:
 			lu.clip_text = true
 			lu.custom_minimum_size.x = larg - 40
 			v.add_child(lu)
-		if S["imm"] and g["tipo"] != "hagal":
+		if S["imm"] and g["tipo"] != "hagal" and not compatto:
 			v.add_child(UI.testo("Tleilaxu %d/7   Marcatori %d   Esemplari %d" % [g["tleilaxu"], g["gen"], g["esemplari"]], 15, Color(0.85, 0.65, 0.95)))
-		if S["ix"] and g["tipo"] != "hagal":
+		if S["ix"] and g["tipo"] != "hagal" and not compatto:
 			v.add_child(UI.testo("Mercantile %d   Corazzate %d+%d   Negoziatori %d   Tecnologie %d" % [g["mercantile"], g["cor_guarn"], g["cor_conf"], g["negoziatori"], g["tech"].size()], 15, Color(0.75, 0.9, 0.6)))
 		var r4 := HBoxContainer.new()
 		r4.add_theme_constant_override("separation", 6)
@@ -1210,6 +1278,8 @@ func _disegna_destra() -> void:
 		box_destra.add_child(p)
 	# diario
 	var quante_esp: int = int(S["ix"]) + int(S["imm"]) + int(S["bl"])
+	if S.get("up", false):
+		quante_esp = min(3, (1 if quante_esp > 0 else 0) + 1 + (1 if S["G"].size() >= 4 else 0))
 	var n: int = 14 if diario_aperto else [5, 4, 3, 2][quante_esp]
 	var righe: Array = S["log"].slice(max(0, S["log"].size() - n))
 	var pd := UI.pannello(Color(0.06, 0.05, 0.04), Color(0.3, 0.24, 0.14), 8)
@@ -1226,21 +1296,22 @@ func _disegna_destra() -> void:
 	rb.add_child(UI.bottone("Leader", _mostra_leader, 110, 17, UI.SABBIA))
 	# i pulsanti delle espansioni stanno su una riga sola
 	var esp := []
+	var tanti: bool = (int(S["ix"] or S.get("blt", false)) + int(S["imm"]) + int(S["bl"]) + (2 if S.get("up", false) and S["choam"] else (1 if S.get("up", false) else 0))) >= 4
 	if S["ix"] or S.get("blt", false):
 		esp.append(["Tecnologia", _finestra_tech, Color(0.7, 0.85, 0.5)])
 	if S["imm"]:
-		esp.append(["Bene Tleilax", _finestra_tleilax, Color(0.8, 0.6, 0.95)])
+		esp.append(["Tleilax" if tanti else "Bene Tleilax", _finestra_tleilax, Color(0.8, 0.6, 0.95)])
 	if S["bl"]:
 		esp.append(["Sardaukar", _finestra_sardaukar, Color(0.95, 0.7, 0.65)])
 	if S.get("up", false):
-		esp.append(["Conflitti vinti", _finestra_vinti, Color(0.9, 0.8, 0.55)])
+		esp.append(["Vinti" if tanti else "Conflitti vinti", _finestra_vinti, Color(0.9, 0.8, 0.55)])
 		if S["choam"]:
 			esp.append(["Contratti", _finestra_contratti, Color(0.95, 0.6, 0.45)])
 	if not esp.is_empty():
 		var re := HBoxContainer.new()
 		re.add_theme_constant_override("separation", 6)
 		for e in esp:
-			re.add_child(UI.bottone(e[0], e[1], 506.0 / esp.size() - 6, 17, e[2]))
+			re.add_child(UI.bottone(e[0], e[1], 506.0 / esp.size() - 6, 15 if esp.size() >= 5 else 17, e[2]))
 		box_destra.add_child(re)
 	rb.add_child(UI.bottone("Menu", _chiedi_menu, 100, 17, UI.SABBIA))
 	box_destra.add_child(rb)
@@ -1294,7 +1365,7 @@ func _finestra_contratti() -> void:
 	r0.add_theme_constant_override("separation", 10)
 	r0.add_child(UI.testo("Scoperti", 20, UI.SABBIA))
 	for id in m.S["contratti_fila"]:
-		r0.add_child(UI.carta("res://assets/img/up/%s.webp" % DatiUp.CONTRATTI[id]["f"], 110, func(): pass))
+		r0.add_child(UI.carta(Dati.file_contratto(id), 110, func(): pass))
 	v.add_child(r0)
 	for g in m.S["G"]:
 		if g["tipo"] != "umano":
@@ -1306,7 +1377,7 @@ func _finestra_contratti() -> void:
 		n.clip_text = true
 		r.add_child(n)
 		for id in g["contratti"]:
-			r.add_child(UI.carta("res://assets/img/up/%s.webp" % DatiUp.CONTRATTI[id]["f"], 110, func(): pass))
+			r.add_child(UI.carta(Dati.file_contratto(id), 110, func(): pass))
 		if not g["completati"].is_empty():
 			r.add_child(UI.testo("completati: %d" % g["completati"].size(), 18, UI.GRIGIO))
 		v.add_child(r)
@@ -1344,10 +1415,14 @@ func _disegna_mano() -> void:
 		for a in m.azioni():
 			if a["t"] == "intrigo":
 				intr_ok.append(a["i"])
+	# le carte si restringono se non stanno tutte nella riga (niente scorrimento)
+	var serve: float = g["mano"].size() * 140 + (g["giocate"] + g["rivelate"]).size() * 114 + g["intrighi"].size() * 120 + 230
+	var disp: float = get_viewport().get_visible_rect().size.x - LARG_DESTRA - 230
+	var sc: float = clamp(disp / serve, 0.6, 1.0)
 	# carte in mano
 	for i in g["mano"].size():
 		var id: String = g["mano"][i]
-		var b := UI.carta(Dati.file_carta(id), 186, _tocca_mano.bind(i))
+		var b := UI.carta(Dati.file_carta(id), 186 * sc, _tocca_mano.bind(i))
 		if tocca_a_me and tipo == "turno" and S["stadio"] == "inizio":
 			if m.caselle_per_carta(vista, i).is_empty() and not Dati.carta(id).get("innesto", false):
 				b.modulate = Color(0.55, 0.55, 0.55)
@@ -1359,14 +1434,14 @@ func _disegna_mano() -> void:
 		var sep := UI.testo("In gioco", 15, UI.GRIGIO)
 		box_mano.add_child(sep)
 		for id in g["giocate"] + g["rivelate"]:
-			var b := UI.carta(Dati.file_carta(id), 150, func(): _anteprima(Dati.file_carta(id), []))
+			var b := UI.carta(Dati.file_carta(id), 150 * sc, func(): _anteprima(Dati.file_carta(id), []))
 			b.modulate = Color(0.75, 0.75, 0.75)
 			box_mano.add_child(b)
 	# carte Intrigo
 	if not g["intrighi"].is_empty():
 		box_mano.add_child(UI.testo("Intrighi", 15, UI.GRIGIO))
 		for i in g["intrighi"].size():
-			var b := UI.carta(Dati.file_intrigo(g["intrighi"][i]), 170, _tocca_intrigo.bind(i))
+			var b := UI.carta(Dati.file_intrigo(g["intrighi"][i]), 170 * sc, _tocca_intrigo.bind(i))
 			b.modulate = Color.WHITE if i in intr_ok else Color(0.6, 0.6, 0.6)
 			box_mano.add_child(b)
 	var conta := UI.testo("Mazzo %d\nScarti %d" % [g["mazzo"].size(), g["scarti"].size()], 16, UI.GRIGIO)
@@ -1592,7 +1667,7 @@ func _disegna_dialogo() -> void:
 			elif o.has("tech"):
 				col.add_child(UI.carta(Dati.file_tech(o["tech"]), 110, _fai.bind({"t": "scelta", "i": i})))
 			elif o.has("contratto"):
-				col.add_child(UI.carta("res://assets/img/up/%s.webp" % DatiUp.CONTRATTI[o["contratto"]]["f"], 114, _fai.bind({"t": "scelta", "i": i})))
+				col.add_child(UI.carta(Dati.file_contratto(o["contratto"]), 114, _fai.bind({"t": "scelta", "i": i})))
 			var bt := UI.bottone(o["t"], _fai.bind({"t": "scelta", "i": i}), 180, 15)
 			bt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			bt.custom_minimum_size = Vector2(180, 70)
@@ -1843,7 +1918,7 @@ func _finestra_sardaukar() -> void:
 		if g["leader"] == "yrkoon":
 			var rotta := []
 			for k in g["nav"].size():
-				rotta.append("%d) %s%s" % [k + 1, DatiBl.NAVIGAZIONE[g["nav"][k]]["testo"], " [giocata]" if k < g["nav_giocate"] else ""])
+				rotta.append("%d) %s%s" % [k + 1, DatiBl.nav(g["nav"][k])["testo"], " [giocata]" if k < g["nav_giocate"] else ""])
 			v.add_child(UI.paragrafo("La tua rotta: " + "; ".join(rotta), 980, 16))
 	v.add_child(UI.bottone("Chiudi", func(): UI.svuota(strato_dialogo); _disegna_dialogo(), 300, 22, UI.SABBIA))
 

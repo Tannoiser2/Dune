@@ -107,3 +107,54 @@ Spice Refinery|Raffineria di Spezia
 Imperium Churn|Ricambio dell'Impero
 Place Spy|Piazza una Spia
 Priority|Priorità
+# Bloodlines con Uprising
+FREMEN|<FREMEN
+BENE GESSERIT|<BENE GESSERIT
+When this card is trashed|Quando questa carta viene eliminata:
+When this card is trashed:|Quando questa carta viene eliminata:
+When this card is discarded:|Quando questa carta viene scartata:
+If you have completed|Se hai completato
+four or more contracts:|quattro o più contratti:
+Trash this card|Elimina questa carta
+Command|Comando
+When you deploy three|Quando schieri tre
+or more units to the|o più unità nel
+Conflict in a single turn:|Conflitto in un solo turno:
+Reveal three contracts|Rivela tre contratti
+from the bank|dalla riserva.
+Take one and trash|Prendine uno ed elimina
+the other two.|gli altri due.
+Each opponent spying|Ogni avversario che spia
+on the board space|la casella dove hai inviato
+where you sent an|un Agente in questo turno
+Agent this turn must|deve spostare
+move that Spy.|quella Spia.
+Flip two of your|Gira due tue carte
+face-up Conflict cards|Conflitto scoperte
+Ignore Influence|Ignora i requisiti di
+requirements on board|influenza delle caselle
+spaces when sending|quando invii
+an Agent this turn.|un Agente in questo turno.
+If you have one or|Se hai uno o
+more sandworms|più vermi delle sabbie
+in the Conflict:|nel Conflitto:
+ASSASSIN|<ASSASSINO
+CORRINO LIAISON|<COLLEGAMENTO CORRINO
+You may trash a card in your play area.|<Puoi eliminare una carta che hai in gioco.
+Whenever you trash a card:|Ogni volta che elimini una carta:
+ARRAKIS PLANETOLOGIST|<PLANETOLOGO DI ARRAKIS
+JUDGE OF THE CHANGE|<GIUDICE DEL CAMBIAMENTO
+Ignore the Influence requirement of|<Ignori il requisito di influenza del
+Sietch Tabr.|<Sietch Tabr.
+If you sent an Agent this turn to.|<Se in questo turno hai inviato un Agente su...
+You summon no sandworms.|<Non evochi vermi delle sabbie.
+(Even when the Conflict is protected by the Shield Wall.)|<(Anche se il Conflitto è protetto dal Muro Scudo.)
+CLANDESTINE|<CLANDESTINA
+LISTENERS|<ASCOLTATORI
+Whenever you could recall a Spy|<Quando puoi richiamare una Spia per
+to Gather Intelligence, you must.|<raccogliere informazioni, devi farlo.
+each opponent.|da ogni avversario.
+Kota Odax acquires Tech tiles even|Kota Odax acquisisce Tecnologie anche
+before gaining her Swordmaster.|prima del Maestro di Scherma.
+Gain an|Ottiene un'Alleanza
+Alliance if able.|se possibile.

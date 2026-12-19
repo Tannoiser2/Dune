@@ -44,7 +44,7 @@ def leggi_man():
 
 def nomi():
     # titoli italiani dalle tabelle del gioco: "f" -> "nome" (anche su più righe)
-    N={}; testo=open('/home/claude/dune/scripts/dati_up.gd',encoding='utf8').read()
+    N={}; testo=open('/home/claude/dune/scripts/dati_up.gd',encoding='utf8').read()+open('/home/claude/dune/scripts/dati_bl.gd',encoding='utf8').read()
     pezzi=re.split(r'(?="nome": ")',testo)
     for p in pezzi[1:]:
         m=re.match(r'"nome": "((?:[^"\\]|\\.)*)"',p); f=re.search(r'"f": "(\w+)"',p)
@@ -66,7 +66,7 @@ def traduci(t):
 def tipo(f):
     for k in ('h_','i_','o_','r_','l_','c_'):
         if f.startswith(k): return k
-    if f.startswith(('skirmish','choam','spice','siege','seize','test','shadow','secure','protect','trade','propaganda','battle')): return 'conf'
+    if f.startswith(('skirmish','choam','spice','siege','seize','test','shadow','secure','protect','trade','propaganda','battle','storms')): return 'conf'
     return 'imp'
 
 def maschere_tutte(rgb):
@@ -375,7 +375,7 @@ def fai(f,installa=False):
 
 def tipi_intrighi():
     T={}
-    for l in open('/home/claude/dune/scripts/dati_up.gd',encoding='utf8'):
+    for l in open('/home/claude/dune/scripts/dati_up.gd',encoding='utf8').readlines()+open('/home/claude/dune/scripts/dati_bl.gd',encoding='utf8').readlines():
         m=re.search(r'"tipo": "(\w+)".*"f": "(\w+)"',l)
         if m: T[m.group(2)]=m.group(1)
     return T

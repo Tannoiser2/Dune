@@ -364,6 +364,13 @@ static func _componenti(m: Motore, gi: int) -> Dictionary:
 	v += float(g["intrighi"].size()) * W["intrighi"]
 	var gu: int = int(g["guarn"])
 	v += min(gu, 4) * W["guarn"] + max(0, gu - 4) * W["guarn"] * 0.5
+	# espansioni: corazzate, Comandanti Sardaukar, Mercantile e Negoziatori, pista Tleilaxu ed esemplari
+	if S.get("ix", false):
+		v += float(g["cor_guarn"]) * 4.5 + float(g["mercantile"]) * 1.6 + float(g["negoziatori"]) * 1.3
+	if S.get("bl", false):
+		v += float(g["sard_guarn"]) * 4.0 + float(g["sard_scorta"]) * 1.5 + float(g["abilita"].size()) * 1.5
+	if S.get("imm", false):
+		v += float(g["tleilaxu"]) * 2.4 + float(g["esemplari"]) * 1.1 + float(g["gen"]) * 3.0
 	K["risorse"] = v
 	v = 0.0
 	# Mazzo: compatto, carte buone; le carte comprate tardi girano poche volte

@@ -41,6 +41,9 @@ const AMB_PILE := [[0.514, 0.311], [0.514, 0.563], [0.514, 0.828]]
 var piano_tuek: MeshInstance3D
 var con_ix := false
 var con_up := false             # tabellone di Uprising
+## coperture delle espansioni sul tabellone di Uprising (metà CHOAM di Ix, Stazione di Ricerca di Immortalità)
+var cop_ix: MeshInstance3D
+var cop_imm: MeshInstance3D
 var mesh_verme: Mesh
 var tempo := 0.0
 
@@ -129,6 +132,10 @@ func _ready() -> void:
 	piano_tuek.position = p3([0.5, 1.075], 0.01)
 	piano_tuek.visible = false
 	mondo.add_child(piano_tuek)
+	cop_ix = _copertura("res://assets/img/up/copertura_ix.webp", DatiUp.COPERTURA_IX)
+	mondo.add_child(cop_ix)
+	cop_imm = _copertura("res://assets/img/up/copertura_imm.webp", DatiUp.COPERTURA_IMM)
+	mondo.add_child(cop_imm)
 	# bordo e tavolo
 	var bordo := MeshInstance3D.new()
 	var bm := BoxMesh.new()
@@ -157,6 +164,22 @@ func _ready() -> void:
 	if ResourceLoader.exists("res://assets/modelli/meshy_verme.obj"):
 		mesh_verme = load("res://assets/modelli/meshy_verme.obj")
 	_camera()
+
+## Copertura stampata appoggiata sul tabellone (rettangolo in frazioni: x, y, larghezza, altezza)
+func _copertura(percorso: String, r: Array) -> MeshInstance3D:
+	var q := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(r[2] * LATO, r[3] * LATO)
+	q.mesh = pm
+	var mt := StandardMaterial3D.new()
+	mt.albedo_texture = load(percorso) if ResourceLoader.exists(percorso) else null
+	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mt.albedo_color = Color(0.92, 0.92, 0.92)
+	mt.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	q.material_override = mt
+	q.position = p3([r[0] + r[2] * 0.5, r[1] + r[3] * 0.5], 0.008)
+	q.visible = false
+	return q
 
 func _mat(c: Color, ruv := 0.75) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -429,9 +452,14 @@ func _gettone_tondo(pos: Vector3, percorso: String, raggio: float, bordo: Color,
 	pezzi.add_child(q)
 
 ## Segnalino del Combattimento sulla pista della forza (fuori dal Conflitto resta sullo 0)
+var forze: Array = []          # forza di ogni giocatore, calcolata dal motore
+
 func _segnalino_forza(g: Dictionary, colore: String, dx: float, zero: Array, uno: Array, passo: float, riga: float, vermi := 0) -> void:
 	var f := 0
-	if int(g["conf"]) + int(g.get("cor_conf", 0)) + vermi > 0:
+	var gi: int = S["G"].find(g)
+	if gi >= 0 and gi < forze.size():
+		f = int(forze[gi])
+	elif int(g["conf"]) + int(g.get("cor_conf", 0)) + vermi > 0:
 		f = int(g["conf"]) * 2 + int(g.get("cor_conf", 0)) * 3 + vermi * 3 + int(g["spade"])
 	var pf: Vector3
 	if f <= 0:
@@ -474,19 +502,30 @@ func aggiorna(stato: Dictionary) -> void:
 		con_up = S.get("up", false)
 		mat_tabellone.albedo_texture = load("res://assets/img/up/tabellone.webp" if con_up else "res://assets/img/tabellone.webp")
 	if con_up:
-		var amb_up: bool = S.get("blt", false)
-		if amb_up != con_amb:
+		# con Ascesa di Ix c'è la sua plancia (e niente Ambasciata); altrimenti l'Ambasciata del Modulo Tecnologia
+		var ix_up: bool = S.get("ix", false)
+		var amb_up: bool = S.get("blt", false) and not ix_up
+		if amb_up != con_amb or ix_up != con_ix:
 			con_amb = amb_up
+			con_ix = ix_up
 			piano_amb.visible = amb_up
-			centro.x = 1.3 if amb_up else 0.0
-			dist = 30.5 if amb_up else 28.5
+			piano_ix.visible = ix_up
+			centro.x = 1.7 if ix_up else (1.3 if amb_up else 0.0)
+			dist = 31.5 if ix_up else (30.5 if amb_up else 28.5)
 			_camera()
-		piano_ix.visible = false
-		con_ix = false
+		cop_ix.visible = ix_up
+		cop_imm.visible = S.get("imm", false)
+		if S.get("tuek", false) != piano_tuek.visible:
+			piano_tuek.visible = S.get("tuek", false)
+			centro.z = 2.2 if piano_tuek.visible else 0.9
+			dist += 2.5 if piano_tuek.visible else -2.5
+			_camera()
 		_aggiorna_up()
-		if amb_up:
+		if amb_up or ix_up:
 			_pile_tech()
 		return
+	cop_ix.visible = false
+	cop_imm.visible = false
 	if S.get("ix", false) != con_ix:
 		con_ix = S.get("ix", false)
 		mat_tabellone.albedo_texture = load("res://assets/img/ix/tabellone_ix.webp" if con_ix else "res://assets/img/tabellone.webp")
@@ -611,20 +650,32 @@ func _pezzi_ix(G: Array, col: Array) -> void:
 		var dx := (gi - (G.size() - 1) * 0.5) * 0.3
 		# Mercantile sulla Rotta commerciale
 		if g["tipo"] != "hagal":
-			_disco(p3(DatiIx.POS_ROTTA[g["mercantile"]]) + Vector3(dx, 0, 0), col[gi], 0.13, 0.16)
+			var rotta: Array = DatiUp.POS_ROTTA if con_up else DatiIx.POS_ROTTA
+			_disco(p3(rotta[g["mercantile"]]) + Vector3(dx, 0, 0), col[gi], 0.13, 0.16)
 		# Negoziatori su Ix
 		for k in g["negoziatori"]:
 			_cubo(p3(DatiIx.POS_NEGOZIATORI) + Vector3(dx * 1.4, k * 0.27, 0), col[gi], 0.24)
 		# corazzate in guarnigione e nel Conflitto
-		var pg := p3(Dati.POS_GUARNIGIONI[gi])
+		var pg := _pos_guarn(gi)
 		for k in g["cor_guarn"]:
 			_corazzata(pg + Vector3(-0.6 + k * 1.1, 0, -1.0), col[gi])
-		var pc := p3(Dati.POS_CONFLITTO) + (pg - p3(Dati.POS_CONFLITTO)) * 0.3
+		var pc := _pos_campo(gi)
 		for k in g["cor_conf"]:
 			_corazzata(pc + Vector3(-0.5 + k * 1.0, 0, 0.75), col[gi].lightened(0.12))
 	for c in S["cor_luogo"]:
 		if S["cor_luogo"][c] != -1:
-			_corazzata(p3(Dati.POS_BANDIERA[c]) + Vector3(0.1, 0, 0.45), col[S["cor_luogo"][c]])
+			var band: Dictionary = DatiUp.POS_BANDIERA if con_up else Dati.POS_BANDIERA
+			_corazzata(p3(band[c]) + Vector3(0.1, 0, 0.45), col[S["cor_luogo"][c]])
+
+## Guarnigione e zona del Conflitto di un giocatore, sul tabellone in uso
+func _pos_guarn(gi: int) -> Vector3:
+	return p3(DatiUp.POS_GUARNIGIONI[gi] if con_up else Dati.POS_GUARNIGIONI[gi])
+
+func _pos_campo(gi: int) -> Vector3:
+	if con_up:
+		return p3(DatiUp.POS_CAMPO[gi])
+	var pg := p3(Dati.POS_GUARNIGIONI[gi])
+	return p3(Dati.POS_CONFLITTO) + (pg - p3(Dati.POS_CONFLITTO)) * 0.3
 
 ## Tessere Tecnologia in cima alle tre pile (plancia di Ix o Ambasciata Ixiana)
 func _pile_tech() -> void:
@@ -665,10 +716,10 @@ func _pezzi_bl(G: Array, col: Array) -> void:
 		_comandante(p3(Dati.casella(c)["pos"]) + Vector3(0.75, 0, -0.35), Color(0.35, 0.33, 0.3))
 	for gi in G.size():
 		var g: Dictionary = G[gi]
-		var pg := p3(Dati.POS_GUARNIGIONI[gi])
+		var pg := _pos_guarn(gi)
 		for k in g["sard_guarn"]:
 			_comandante(pg + Vector3(-0.75 + k * 0.5, 0, 0.85), col[gi])
-		var pc := p3(Dati.POS_CONFLITTO) + (pg - p3(Dati.POS_CONFLITTO)) * 0.3
+		var pc := _pos_campo(gi)
 		for k in g["sard_conf"]:
 			_comandante(pc + Vector3(-0.6 + k * 0.5, 0, -0.7), col[gi].lightened(0.12))
 		if g["duncan_conf"] > 0:
@@ -737,13 +788,13 @@ func _aggiorna_up() -> void:
 			m.mesh = mesh_maestro if scherma else mesh_agente
 			m.material_override = _mat(col[l[k]], 0.45)
 			m.scale = Vector3(1.45, 1.45, 1.45) if scherma else Vector3(1.05, 1.05, 1.05)
-			m.position = p3(DatiUp.CASELLE[c]["pos"]) + Vector3((k - (l.size() - 1) * 0.5) * 0.7, 0, 0.05)
+			m.position = p3(Dati.casella(c)["pos"]) + Vector3((k - (l.size() - 1) * 0.5) * 0.7, 0, 0.05)
 			pezzi.add_child(m)
 	# Spie sui posti di osservazione
 	for p in S["spie"]:
 		var l: Array = S["spie"][p]
 		for k in l.size():
-			_spia(p3(DatiUp.POSTI[p]["pos"]) + Vector3((k - (l.size() - 1) * 0.5) * 0.38, 0, 0), col[l[k]])
+			_spia(p3(Dati.posti()[p]["pos"]) + Vector3((k - (l.size() - 1) * 0.5) * 0.38, 0, 0), col[l[k]])
 	# Maestri di Scherma non ancora inviati, accanto alla guarnigione
 	for gi in G.size():
 		if G[gi].get("maestro", false) and int(G[gi].get("agenti", 0)) > 0:
@@ -755,6 +806,8 @@ func _aggiorna_up() -> void:
 			pezzi.add_child(ms)
 	# spezia bonus dei Creatori
 	for c in S["bonus"]:
+		if not DatiUp.POS_BONUS.has(c):
+			continue   # il Sietch di Tuek ha la sua spezia, disegnata con i pezzi di Bloodlines
 		var n: int = S["bonus"][c]
 		for k in min(n, 6):
 			_disco(p3(DatiUp.POS_BONUS[c]) + Vector3(0, k * 0.1, 0), Color(0.93, 0.42, 0.08), 0.24, 0.09)
@@ -770,7 +823,7 @@ func _aggiorna_up() -> void:
 		pm.size = Vector2(2.0, 1.27)
 		q.mesh = pm
 		var mt := StandardMaterial3D.new()
-		mt.albedo_texture = UI.img("res://assets/img/up/%s.webp" % DatiUp.CONTRATTI[S["contratti_fila"][k]]["f"])
+		mt.albedo_texture = UI.img(Dati.file_contratto(S["contratti_fila"][k]))
 		mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mt.albedo_color = Color(0.92, 0.92, 0.92)
 		q.material_override = mt
@@ -811,3 +864,15 @@ func _aggiorna_up() -> void:
 	for f in Dati.FAZIONI:
 		var b: Array = DatiUp.POS_INFLUENZA[f]
 		_gettone_alleanza(p3([b[0] + 0.03, b[1] - 0.205]), f, S["alleanze"][f], col)
+	# espansioni giocate con Uprising
+	if S.get("ix", false):
+		_pezzi_ix(G, col)
+	if S.get("bl", false):
+		_pezzi_bl(G, col)
+	# posti di osservazione che le coperture di Ix e il Sietch di Tuek non hanno stampati: un occhio disegnato
+	for p in ["p_ixchoam", "p_ix", "p_tuek"]:
+		if S["spie"].has(p):
+			var pp := p3(Dati.posti()[p]["pos"])
+			_disco(pp, Color(0.18, 0.16, 0.15), 0.3, 0.03)
+			_disco(pp + Vector3(0, 0.03, 0), Color(0.75, 0.72, 0.66), 0.2, 0.015)
+			_disco(pp + Vector3(0, 0.045, 0), Color(0.15, 0.13, 0.12), 0.09, 0.012)

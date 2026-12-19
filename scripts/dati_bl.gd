@@ -16,6 +16,7 @@ const ABILITA := {
 	"leale": {"nome": "Leale", "testo": "Con 3 influenza presso l'Imperatore: 2 spade."},
 	"determinato": {"nome": "Determinato", "testo": "Turno di Rivelazione: 1 spezia."},
 	"tenace": {"nome": "Tenace", "testo": "Turno di Rivelazione: recluta 1 truppa."},
+	"feroce": {"nome": "Feroce", "testo": "1 spada; 2 spade se un avversario ha un verme delle sabbie nel Conflitto.", "up": true},
 }
 
 ## Carte della Casa di Hagal: 300 = Sietch di Tuek (solo con Esmar Tuek), 301 = Acquisire Tecnologia (Modulo Tecnologia)
@@ -148,6 +149,8 @@ static func testo_carta(id: String) -> String:
 static func mazzo_abilita() -> Array:
 	var m := []
 	for a in ABILITA:
+		if ABILITA[a].get("up", false) and not Dati.up:
+			continue
 		m.append(a)
 		m.append(a)
 	return m
@@ -191,3 +194,82 @@ const INTRIGHI_TECH := {
 }
 ## Carta della Casa di Hagal del modulo (4 copie, solo nel solitario): indice 301
 const ORDINE_TECH := ["kota"]
+
+# ================================================================== Bloodlines con Uprising
+## Componenti che il regolamento riserva alle partite con Uprising (spie, vermi, contratti della CHOAM).
+## Nuove istruzioni: ["spia_copertura", filtro] Spia con copertura profonda (può ignorare le Spie avversarie),
+## condizioni "vermi" (vermi nel Conflitto), "contratto_fatto" (contratto completato in questo turno).
+const IMPERO_UP := {
+	"osservatore": {"nome": "Osservatore di Arrakis", "costo": 3, "fz": ["gilda"], "ic": ["citta", "spezia"],
+		"ag": [["px", {"scarti": 1}, [["spia_copertura"]]], ["se", "scartato:gilda", [["spezia", 2]]]], "riv": [["pers", 1], ["px", {"spie": 1}, [["spade", 3]]]], "f": "blArrakisObserver"},
+	"eliminare_alleati": {"nome": "Eliminare gli Alleati", "costo": 2, "fz": ["imp"], "ic": ["spia"], "elim": [["truppe", 2]],
+		"ag": [["elimina"]], "riv": [["pers", 1], ["spade", 1]], "f": "blEliminateAllies"},
+	"guerra_santa": {"nome": "Guerra Santa", "costo": 5, "fz": ["fremen"], "ic": ["imp", "gilda", "bg", "land"],
+		"ag": [["sp", "guerra_santa"]], "riv": [["pers", 1], ["truppe", 1], ["se", "legame", [["px", {"elim_se": 1}, []]]]], "f": "blHolyWar"},
+	"addestramento": {"nome": "Addestramento dei Servizi", "costo": 3, "fz": ["imp"], "ic": ["land", "citta"], "acq": [["spia"]],
+		"riv": [["pers", 1], ["spade", 1], ["comando", [["spia"]]]], "f": "blIntelligenceTraining", "n": 2},
+	"indicare_via": {"nome": "Indicare la Via", "costo": 6, "fz": ["fremen"], "ic": ["fremen", "citta", "spezia"],
+		"ag": [["se", "vermi", [["intrigo", 1]]]], "riv": [["pers", 1], ["spade", 2], ["comando", [["infl", "scelta"]]]], "f": "blPointingTheWay"},
+	"consiglio_velato": {"nome": "Consiglio Velato", "costo": 4, "fz": ["bg"], "ic": ["spia"],
+		"ag": [["intrigo", 1]], "riv": [["pers", 1], ["comando", [["elimina"]]]], "f": "blShroudedCounsel"},
+	# modulo CHOAM
+	"pretese_choam": {"nome": "Le Pretese della CHOAM", "costo": 6, "fz": ["gilda"], "ic": ["land", "citta", "spezia"],
+		"ag": [["sp", "completa_uno"]], "riv": [["se", "contratti:4", [["px", {"elim_se": 1}, [["infl", "imp"], ["infl", "gilda"], ["infl", "bg"], ["infl", "fremen"]]]]]], "f": "blChoamDemands", "choam": true},
+	"burocrate": {"nome": "Burocrate Corrotto", "costo": 4, "fz": ["gilda"], "ic": ["gilda", "land", "spia"], "scartata": [["solari", 3]],
+		"ag": [["se", "spia_rich", [["contratto"]]]], "riv": [["pers", 2]], "f": "blCorruptBureaucrat", "choam": true},
+	"logistica": {"nome": "Logistica delle Consegne", "costo": 2, "fz": ["gilda"], "ic": [], "ic_contratti": true,
+		"riv": [["oppure", [["pers", 1]], [["contratto"]]]], "f": "blDeliveryLogistics", "choam": true, "n": 2},
+	"affari": {"nome": "Affari Mercantili", "costo": 5, "fz": ["bg"], "ic": ["bg", "citta", "spezia", "spia"], "acq": [["contratto"]],
+		"ag": [["se", "contratto_fatto", [["intrigo", 1]]]], "riv": [["pers", 2]], "f": "blMercantileAffairs", "choam": true},
+}
+const INTRIGHI_UP := {
+	"ordini_falsi": {"nome": "Ordini Falsi", "tipo": "T", "cond": "agente_turno", "fx": [["sp", "sposta_spie"], ["spia_qui"]], "f": "i_blFalseOrders"},
+	"afferrare_arrakis": {"nome": "Afferrare Arrakis", "tipo": "CF", "fx": [["spade", 3]], "fine": [["sp", "gira_due"]], "f": "i_blGraspArrakis"},
+	"informazioni": {"nome": "Informazioni Riservate", "tipo": "T", "fx": [["oppure", [["px", {"spie": 1}, [["elimina"], ["pesca", 1]]]], [["sp", "ignora_req_turno"]]]], "f": "i_blInsiderInformation"},
+	"increspature": {"nome": "Increspature nella Sabbia", "tipo": "C", "fx": [["spade", 3], ["se", "vermi", [["intrigo", 1]]]], "f": "i_blRipplesInTheSand"},
+	"unita_dormiente": {"nome": "Unità Dormiente", "tipo": "T", "fx": [["oppure", [["paga_obbl", {"solari": 1}, [["spia"]]]], [["px", {"spie": 1}, [["truppe", 2]]]]]], "f": "i_blSleeperUnit"},
+	"negoziazione": {"nome": "Negoziazione Coercitiva", "tipo": "T", "cond": "schierate3", "fx": [["sp", "negoziazione_coercitiva"]], "f": "i_blCoerciveNegotiation", "choam": true},
+}
+const CONFLITTI_UP := {
+	"schermaglia_bl": {"nome": "Schermaglia", "liv": 1, "icona": "jolly", "f": "skirmishBl", "prem": [[["elimina"]], [["acqua", 1], ["solari", 1]], [["solari", 2]]]},
+	"tempeste": {"nome": "Tempeste nel Sud", "liv": 2, "icona": "jolly", "f": "stormsInTheSouth", "prem": [[["spia_copertura"], ["spezia", 2]], [["intrigo", 2], ["solari", 2]], [["intrigo", 1], ["solari", 2]]]},
+}
+const HAGAL_UP := []
+const LEADER_UP := {
+	"fenring": {"nome": "Conte Hasimir Fenring", "casa": "Casa Fenring", "f": "l_hasimir", "diff": 2, "ab": "Assassino", "ab_testo": "Ogni volta che elimini una carta: 1 solari (non per gli Intrighi).",
+		"an": "Collegamento Corrino", "an_testo": "Puoi eliminare una carta che hai in gioco, oppure piazzare una Spia con copertura profonda su un posto dell'Imperatore.",
+		"anello": [["oppure", [["elimina_in_gioco"]], [["spia_copertura", ["imp"]]]]]},
+	"mohiam": {"nome": "Gaius Helen Mohiam", "casa": "Bene Gesserit", "f": "l_mohiam", "diff": 3, "ab": "Clandestina", "ab_testo": "Ogni carta che giochi ha l'icona Spia. Quando potresti richiamare una Spia per raccogliere informazioni, devi farlo.",
+		"an": "Ascoltatori", "an_testo": "Una Spia su un posto del Landsraad, oppure paga 1 spezia per una Spia.",
+		"anello": [["oppure", [["spia", ["land"]]], [["paga_obbl", {"spezia": 1}, [["spia"]]]]]]},
+	"liet": {"nome": "Liet Kynes", "casa": "Fremen", "f": "l_lietBl", "diff": 3, "ab": "Planetologo di Arrakis", "ab_testo": "Ignori il requisito di influenza del Sietch Tabr. Non evochi vermi: per ognuno che evocheresti elimini invece 1 carta e ottieni 1 spezia e 1 Intrigo (anche col Muro Scudo).",
+		"an": "Giudice del Cambiamento", "an_testo": "Se in questo turno hai inviato l'Agente su una casella Landsraad e hai 2 influenza presso l'Imperatore: 1 acqua; Città: 1 solari; Commercio della Spezia: 1 spezia.",
+		"anello": [["sp", "giudice"]]},
+}
+const ORDINE_LEADER_UP := ["fenring", "mohiam", "liet"]
+## Rivali di Bloodlines per Uprising: costo del Maestro di Scherma, Anello con Sigillo, Piano (terza Spia), ordine delle Fazioni
+const RIVALI_UP := {
+	"r_duncan": {"nome": "Duncan Idaho", "f": "r_blDuncan", "maestro": 8, "anello": [["truppe", 1], ["se", "maestro", [["spezia", 1]]]], "piano": [["infl", "fremen"]], "fz": ["fremen", "bg", "gilda", "imp"]},
+	"r_kota": {"nome": "Kota Odax di Ix", "f": "r_blKota", "maestro": 7, "anello": [["spezia", 1]], "piano": [["infl", "scelta"], ["spezia", 2]], "fz": ["gilda", "bg", "fremen", "imp"], "solo": true},
+	"r_piter": {"nome": "Piter De Vries", "f": "r_blPiter", "maestro": 7, "anello": [["solari", 1], ["se", "alleanza", [["intrigo", 1]]]], "piano": [["infl", "scelta"], ["solari", 1]], "fz": ["gilda", "imp", "bg", "fremen"]},
+	"r_fenring": {"nome": "Conte Hasimir Fenring", "f": "r_blFenring", "maestro": 5, "anello": [["solari", 1], ["truppe", 1]], "piano": [["intrigo", 1], ["solari", 3]], "fz": ["imp", "bg", "gilda", "fremen"], "inizio": [["infl", "imp"]]},
+	"r_mohiam": {"nome": "Gaius Helen Mohiam", "f": "r_blMohiam", "maestro": 4, "anello": [["spia"], ["truppe", 1]], "piano": [["intrigo", 1], ["sp", "alleanza_vicina", 1]], "fz": ["bg", "imp", "fremen", "gilda"]},
+	"r_chani": {"nome": "Chani", "f": "r_blChani", "maestro": 6, "anello": [["acqua", 1]], "piano": [["sp", "spezia_da_tutti"]], "fz": ["fremen", "gilda", "bg", "imp"]},
+}
+const CONTRATTI_UP := {
+	"kb_consiglio": {"c": "consiglio", "fx": [["richiama_agente"]], "f": "c_bl_consiglio"},
+	"kb_raffineria": {"c": "raffineria", "fx": [["truppe", 2]], "f": "c_bl_raffineria"},
+	"kb_forniture": {"c": "forniture", "fx": [["solari", 1], ["spia"]], "f": "c_bl_forniture"},
+	"kb_alleanza": {"c": "alleanza", "fx": [["solari", 2], ["truppe", 2]], "f": "c_bl_alleanza"},
+	"kb_raccolta4": {"c": "raccolta4", "fx": [["solari", 3], ["spia"]], "f": "c_bl_raccolta4"},
+	"kb_raccolta3": {"c": "raccolta3", "fx": [["solari", 2], ["spia"]], "f": "c_bl_raccolta3"},
+	"kb_immediato": {"c": "", "fx": [["px", {"elim_intrigo": 1}, [["intrigo", 1], ["pesca", 1]]]], "f": "c_bl_immediato", "serve_intrigo": true},
+	"kb_segreti": {"c": "segreti", "fx": [["solari", 2], ["pesca", 1]], "f": "c_bl_segreti"},
+}
+## la carta Navigazione che piazza o richiama una Spia (solo con Uprising)
+const NAVIGAZIONE_UP := {
+	"nav4": {"testo": "una Spia, oppure richiama una Spia per 1 Intrigo e 2 spezia", "fx": [["oppure", [["spia"]], [["px", {"spie": 1}, [["intrigo", 1], ["spezia", 2]]]]]], "f": "nav_04"},
+}
+
+static func nav(id: String) -> Dictionary:
+	return NAVIGAZIONE[id] if NAVIGAZIONE.has(id) else NAVIGAZIONE_UP.get(id, {})

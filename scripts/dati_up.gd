@@ -297,6 +297,19 @@ const CONTRATTI := {
 	"k_raccolta3": {"c": "raccolta3", "fx": [["solari", 3]], "f": "c_raccolta", "n": 2},
 	"k_raccolta4": {"c": "raccolta4", "fx": [["solari", 4]], "f": "c_raccolta2"},
 }
+## Ascesa di Ix con il modulo CHOAM: 10 contratti speciali, due a testa; ciascuno ne tiene uno
+const CONTRATTI_IX := {
+	"kx_contrabbando": {"c": "contrabbando", "fx": [["contratto"]], "f": "c_ix_contrabbando", "ix": true},
+	"kx_spedizioni": {"c": "spedizioni", "fx": [["tech", 0], ["contratto"]], "f": "c_ix_spedizioni", "ix": true},
+	"kx_negoziato": {"c": "negoziato", "fx": [["contratto"]], "f": "c_ix_negoziato", "ix": true},
+	"kx_cantiere": {"c": "cantiere", "fx": [["tech", 0], ["contratto"]], "f": "c_ix_cantiere", "ix": true},
+	"kx_consiglio": {"c": "consiglio", "fx": [["tech", 0], ["contratto"]], "f": "c_ix_consiglio", "ix": true},
+	"kx_transatlantico": {"c": "transatlantico", "fx": [["solari", 3], ["contratto"]], "f": "c_ix_transatlantico", "ix": true},
+	"kx_spionaggio": {"c": "spionaggio", "fx": [["solari", 1], ["contratto"]], "f": "c_ix_spionaggio", "ix": true},
+	"kx_segreti": {"c": "segreti", "fx": [["contratto"]], "f": "c_ix_segreti", "ix": true},
+	"kx_raccolta3": {"c": "raccolta3", "fx": [["contratto"]], "f": "c_ix_raccolta3", "ix": true},
+	"kx_raccolta4": {"c": "raccolta4", "fx": [["solari", 2], ["contratto"]], "f": "c_ix_raccolta4", "ix": true},
+}
 
 ## Leader. pista: Addestramento di Feyd (nodi collegati, ricompense)
 const LEADER := {
@@ -392,3 +405,27 @@ const DIFFICOLTA := {
 	"mentat": {"nome": "Mentat (esperto)", "truppe_rivali": 3, "esperto": true},
 	"kwisatz": {"nome": "Kwisatz Haderach (esperto+)", "truppe_rivali": 3, "esperto": true, "senza_maestro": true},
 }
+
+# ================================================================== espansioni dentro Uprising
+## Regolamento di Uprising, «Combining Uprising with other Dune: Imperium products»:
+## Ascesa di Ix — la copertura CHOAM piegata a metà va nell'angolo in alto a destra: copre Sala delle Assemblee,
+## Raccogliere Sostegno e la sezione CHOAM di Uprising; un posto di osservazione collega Spedizioni Interstellari
+## e Contrabbando, un altro le due caselle della plancia di Ix.
+const IX_COPRE := ["assemblea", "sostegno", "spedizioni", "contratto"]
+const POS_IX := {"spedizioni": [0.712, 0.083], "contrabbando": [0.712, 0.162]}
+## area dove si incolla la metà CHOAM della copertura (x, y, larghezza, altezza in frazioni del tabellone)
+const COPERTURA_IX := [0.645, 0.010, 0.335, 0.2126]
+const POS_ROTTA := [[0.860, 0.184], [0.860, 0.142], [0.860, 0.093], [0.860, 0.045]]
+const POSTI_IX := {
+	"p_ixchoam": {"c": ["spedizioni", "contrabbando"], "pos": [0.798, 0.116]},
+	"p_ix": {"c": ["negoziato", "cantiere"], "pos": [1.163, 0.108]},
+}
+## Immortalità — la copertura della Stazione di Ricerca: 2 acqua, pesca 2 carte e Ricerca (resta casella di Combattimento)
+const STAZIONE_IMM := {"nome": "Stazione di Ricerca", "ic": "citta", "costo": {"acqua": 2}, "fx": [["pesca", 2], ["ricerca"]], "comb": true, "pos": [0.436, 0.368]}
+const COPERTURA_IMM := [0.3861, 0.3215, 0.1504, 0.0819]
+## Bloodlines — caselle con un Comandante Sardaukar (la sesta solo in 4 giocatori); con Ix intera le due coperte vanno su Corazzata e Negoziato
+const CASELLE_SARD := ["sardaukar", "servizio", "forniture", "consiglio", "sostegno", "assemblea"]
+const CASELLE_SARD_IX := ["sardaukar", "servizio", "forniture", "consiglio", "cantiere", "negoziato"]
+## Sietch di Tuek sotto il tabellone, con il suo posto di osservazione
+const CASELLA_TUEK := {"nome": "Sietch di Tuek", "ic": "spezia", "fx": [["oppure", [["spezia", 1]], [["pesca", 1]]], ["sp", "tuek_bonus"]], "comb": true, "creatore": 0, "pos": [0.42, 1.075]}
+const POSTO_TUEK := {"p_tuek": {"c": ["tuek"], "pos": [0.52, 1.03]}}

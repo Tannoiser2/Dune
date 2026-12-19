@@ -257,9 +257,18 @@ static func carta(id: String) -> Dictionary:
 			return DatiUp.IMPERO_CHOAM[id]
 		if DatiBl.IMPERO_TECH.has(id):
 			return DatiBl.IMPERO_TECH[id]
-		return DatiUp.ALTRE.get(id, {})
+		if DatiUp.ALTRE.has(id):
+			return DatiUp.ALTRE[id]
+		# carte delle espansioni giocate con Uprising
+		return _carta_espansioni(id)
 	if IMPERO.has(id):
 		return IMPERO[id]
+	var e := _carta_espansioni(id)
+	if not e.is_empty():
+		return e
+	return ALTRE.get(id, {})
+
+static func _carta_espansioni(id: String) -> Dictionary:
 	if DatiIx.IMPERO.has(id):
 		return DatiIx.IMPERO[id]
 	if DatiImm.IMPERO.has(id):
@@ -272,15 +281,24 @@ static func carta(id: String) -> Dictionary:
 		return DatiIx.CONTROLLO
 	if DatiBl.IMPERO.has(id):
 		return DatiBl.IMPERO[id]
+	if DatiBl.IMPERO_UP.has(id):
+		return DatiBl.IMPERO_UP[id]
 	if DatiBl.IMPERO_TECH.has(id):
 		return DatiBl.IMPERO_TECH[id]
-	return ALTRE.get(id, {})
+	if id == "viaggi_interstellari" and up:
+		return ALTRE["viaggi_interstellari"]
+	return {}
 
 static func file_carta(id: String) -> String:
 	if up:
 		if DatiBl.IMPERO_TECH.has(id):
 			return "res://assets/img/bl/%s.webp" % DatiBl.IMPERO_TECH[id]["f"]
-		return "res://assets/img/up/%s.webp" % carta(id).get("f", "")
+		if DatiUp.IMPERO.has(id) or DatiUp.IMPERO_CHOAM.has(id) or DatiUp.ALTRE.has(id):
+			return "res://assets/img/up/%s.webp" % carta(id).get("f", "")
+		if DatiBl.IMPERO_UP.has(id):
+			return "res://assets/img/bl/%s.webp" % DatiBl.IMPERO_UP[id]["f"]
+		if id == "viaggi_interstellari":
+			return "res://assets/img/carte/%s.webp" % ALTRE[id]["file"]
 	if IMPERO.has(id):
 		return "res://assets/img/carte/imp_%02d.webp" % IMPERO[id]["img"]
 	if DatiIx.IMPERO.has(id):
@@ -303,7 +321,12 @@ static func intrigo(id: String) -> Dictionary:
 	if up:
 		if DatiBl.INTRIGHI_TECH.has(id):
 			return DatiBl.INTRIGHI_TECH[id]
-		return DatiUp.INTRIGHI[id] if DatiUp.INTRIGHI.has(id) else DatiUp.INTRIGHI_CHOAM.get(id, {})
+		if DatiUp.INTRIGHI.has(id):
+			return DatiUp.INTRIGHI[id]
+		if DatiUp.INTRIGHI_CHOAM.has(id):
+			return DatiUp.INTRIGHI_CHOAM[id]
+		if DatiBl.INTRIGHI_UP.has(id):
+			return DatiBl.INTRIGHI_UP[id]
 	if INTRIGHI.has(id):
 		return INTRIGHI[id]
 	if DatiBl.INTRIGHI.has(id):
@@ -316,9 +339,10 @@ static func intrigo(id: String) -> Dictionary:
 
 static func file_intrigo(id: String) -> String:
 	if up:
-		if DatiBl.INTRIGHI_TECH.has(id):
-			return "res://assets/img/bl/%s.webp" % DatiBl.INTRIGHI_TECH[id]["f"]
-		return "res://assets/img/up/%s.webp" % intrigo(id).get("f", "")
+		if DatiBl.INTRIGHI_TECH.has(id) or DatiBl.INTRIGHI_UP.has(id):
+			return "res://assets/img/bl/%s.webp" % intrigo(id)["f"]
+		if DatiUp.INTRIGHI.has(id) or DatiUp.INTRIGHI_CHOAM.has(id):
+			return "res://assets/img/up/%s.webp" % intrigo(id).get("f", "")
 	if INTRIGHI.has(id):
 		return "res://assets/img/carte/int_%02d.webp" % INTRIGHI[id]["img"]
 	if DatiImm.INTRIGHI.has(id):
@@ -329,11 +353,13 @@ static func file_intrigo(id: String) -> String:
 
 static func conflitto(id: String) -> Dictionary:
 	if up:
-		return DatiUp.CONFLITTI.get(id, {})
+		return DatiUp.CONFLITTI[id] if DatiUp.CONFLITTI.has(id) else DatiBl.CONFLITTI_UP.get(id, {})
 	return CONFLITTI[id] if CONFLITTI.has(id) else DatiIx.CONFLITTI.get(id, {})
 
 static func file_conflitto(id: String) -> String:
 	if up:
+		if DatiBl.CONFLITTI_UP.has(id):
+			return "res://assets/img/bl/%s.webp" % DatiBl.CONFLITTI_UP[id]["f"]
 		return "res://assets/img/up/%s.webp" % DatiUp.CONFLITTI[id]["f"]
 	if CONFLITTI.has(id):
 		return "res://assets/img/carte/%s.webp" % CONFLITTI[id]["file"]
@@ -342,7 +368,15 @@ static func file_conflitto(id: String) -> String:
 ## Carte Hagal: indici da 100 in su = carte di Ix
 static func hagal(i: int) -> Dictionary:
 	if up:
-		return DatiBl.HAGAL[1] if i == 301 else DatiUp.HAGAL[i]
+		if i >= 400:
+			return DatiBl.HAGAL_UP[i - 400]
+		if i >= 300:
+			return DatiBl.HAGAL[i - 300]
+		if i >= 200:
+			return DatiImm.HAGAL[i - 200]
+		if i >= 100:
+			return DatiIx.HAGAL[i - 100]
+		return DatiUp.HAGAL[i]
 	if i >= 300:
 		return DatiBl.HAGAL[i - 300]
 	if i >= 200:
@@ -350,7 +384,9 @@ static func hagal(i: int) -> Dictionary:
 	return HAGAL[i] if i < 100 else DatiIx.HAGAL[i - 100]
 
 static func file_hagal(i: int) -> String:
-	if up and i != 301:
+	if up and i >= 400:
+		return "res://assets/img/bl/%s.webp" % DatiBl.HAGAL_UP[i - 400]["f"]
+	if up and i < 100:
 		return "res://assets/img/up/%s.webp" % DatiUp.HAGAL[i]["f"]
 	if i >= 301:
 		return "res://assets/img/bl/hag_tech.webp"
@@ -364,18 +400,34 @@ static func file_hagal(i: int) -> String:
 
 static func leader_esiste(id: String) -> bool:
 	if up:
-		return DatiUp.LEADER.has(id) or DatiUp.RIVALI.has(id)
+		return DatiUp.LEADER.has(id) or DatiUp.RIVALI.has(id) or (ix and DatiIx.LEADER.has(id)) or (bl and (DatiBl.LEADER.has(id) or DatiBl.LEADER_UP.has(id))) or (bl and DatiBl.RIVALI_UP.has(id))
 	return LEADER.has(id) or DatiIx.LEADER.has(id) or DatiBl.LEADER.has(id)
 
 static func leader(id: String) -> Dictionary:
 	if up:
-		return DatiUp.LEADER[id] if DatiUp.LEADER.has(id) else DatiUp.RIVALI.get(id, {})
+		if DatiUp.LEADER.has(id):
+			return DatiUp.LEADER[id]
+		if DatiUp.RIVALI.has(id):
+			return DatiUp.RIVALI[id]
+		if DatiIx.LEADER.has(id):
+			return DatiIx.LEADER[id]
+		if DatiBl.LEADER_UP.has(id):
+			return DatiBl.LEADER_UP[id]
+		if DatiBl.RIVALI_UP.has(id):
+			return DatiBl.RIVALI_UP[id]
+		return DatiBl.LEADER.get(id, {})
 	if DatiBl.LEADER.has(id):
 		return DatiBl.LEADER[id]
 	return LEADER[id] if LEADER.has(id) else DatiIx.LEADER[id]
 
 static func file_leader(id: String) -> String:
 	if up:
+		if DatiIx.LEADER.has(id):
+			return "res://assets/img/ix/leader_%02d.webp" % DatiIx.LEADER[id]["f"]
+		if DatiBl.LEADER.has(id):
+			return "res://assets/img/bl/leader_%02d.webp" % DatiBl.LEADER[id]["f"]
+		if DatiBl.LEADER_UP.has(id) or DatiBl.RIVALI_UP.has(id):
+			return "res://assets/img/bl/%s.webp" % leader(id).get("f", "")
 		return "res://assets/img/up/%s.webp" % leader(id).get("f", "")
 	if LEADER.has(id):
 		return "res://assets/img/leader/leader_%d.webp" % LEADER[id]["img"]
@@ -388,6 +440,12 @@ static func ordine_leader() -> Array:
 		var lu: Array = DatiUp.ORDINE_LEADER.duplicate()
 		if not choam:
 			lu.erase("shaddam")
+		if ix:
+			lu += DatiIx.ORDINE_LEADER
+		if bl:
+			lu += DatiBl.ORDINE_LEADER + DatiBl.ORDINE_LEADER_UP
+		if (bl and blt) or (ix and bl):
+			lu += DatiBl.ORDINE_TECH
 		return lu
 	var l: Array = ORDINE_LEADER.duplicate()
 	if ix:
@@ -400,6 +458,15 @@ static func ordine_leader() -> Array:
 
 static func casella(c: String) -> Dictionary:
 	if up:
+		if c == "tuek":
+			return DatiUp.CASELLA_TUEK
+		if ix and DatiIx.CASELLE.has(c):
+			var dx: Dictionary = DatiIx.CASELLE[c].duplicate()
+			if DatiUp.POS_IX.has(c):
+				dx["pos"] = DatiUp.POS_IX[c]
+			return dx
+		if imm and c == "stazione":
+			return DatiUp.STAZIONE_IMM
 		return DatiUp.CASELLE.get(c, {})
 	if c == "tuek":
 		return DatiBl.CASELLA_TUEK
@@ -418,7 +485,15 @@ static func casella(c: String) -> Dictionary:
 ## Caselle in gioco, nell'ordine del tabellone
 static func ordine_caselle() -> Array:
 	if up:
-		return DatiUp.ORDINE_CASELLE
+		var lu := []
+		for c in DatiUp.ORDINE_CASELLE:
+			if not (ix and c in DatiUp.IX_COPRE):
+				lu.append(c)
+		if ix:
+			lu += DatiIx.ORDINE
+		if tuek:
+			lu.append("tuek")
+		return lu
 	var l := []
 	for c in ORDINE_CASELLE:
 		if not (ix and c in DatiIx.TOLTE):
@@ -431,7 +506,7 @@ static func ordine_caselle() -> Array:
 
 static func tutte_caselle() -> Array:
 	if up:
-		return DatiUp.ORDINE_CASELLE
+		return DatiUp.ORDINE_CASELLE + ["contrabbando", "negoziato", "cantiere", "tuek"]
 	return ORDINE_CASELLE + DatiIx.ORDINE + ["tuek"]
 
 static func mazzo_impero() -> Array:
@@ -442,6 +517,7 @@ static func mazzo_impero() -> Array:
 				m.append(id)
 		if choam:
 			m += DatiUp.IMPERO_CHOAM.keys()
+		m += _mazzo_espansioni_up()
 		return m
 	for id in IMPERO:
 		for i in IMPERO[id].get("n", 1):
@@ -464,6 +540,27 @@ static func mazzo_impero() -> Array:
 				m.append(id)
 	return m
 
+## Carte Impero delle espansioni aggiunte al mazzo di Uprising
+static func _mazzo_espansioni_up() -> Array:
+	var m := []
+	if ix:
+		for id in DatiIx.IMPERO:
+			for i in DatiIx.IMPERO[id].get("n", 1):
+				m.append(id)
+	if imm:
+		for id in DatiImm.IMPERO:
+			for i in DatiImm.IMPERO[id].get("n", 1):
+				m.append(id)
+	if bl:
+		for id in DatiBl.IMPERO:
+			for i in DatiBl.IMPERO[id].get("n", 1):
+				m.append(id)
+		for id in DatiBl.IMPERO_UP:
+			if choam or not DatiBl.IMPERO_UP[id].get("choam", false):
+				for i in DatiBl.IMPERO_UP[id].get("n", 1):
+					m.append(id)
+	return m
+
 static func mazzo_intrighi() -> Array:
 	var m := []
 	if up:
@@ -472,6 +569,17 @@ static func mazzo_intrighi() -> Array:
 				m.append(id)
 		if choam:
 			m += DatiUp.INTRIGHI_CHOAM.keys()
+		if ix:
+			m += DatiIx.INTRIGHI.keys()
+		if imm:
+			for id in DatiImm.INTRIGHI:
+				for i in DatiImm.INTRIGHI[id].get("n", 1):
+					m.append(id)
+		if bl:
+			m += DatiBl.INTRIGHI.keys()
+			for id in DatiBl.INTRIGHI_UP:
+				if choam or not DatiBl.INTRIGHI_UP[id].get("choam", false):
+					m.append(id)
 		return m
 	for id in INTRIGHI:
 		for i in INTRIGHI[id].get("n", 1):
@@ -510,6 +618,9 @@ static func conflitti_per_livello() -> Dictionary:
 	if up:
 		for id in DatiUp.CONFLITTI:
 			liv[DatiUp.CONFLITTI[id]["liv"]].append(id)
+		if bl:
+			for id in DatiBl.CONFLITTI_UP:
+				liv[DatiBl.CONFLITTI_UP[id]["liv"]].append(id)
 		return liv
 	for id in CONFLITTI:
 		liv[CONFLITTI[id]["liv"]].append(id)
@@ -528,8 +639,32 @@ static func mazzo_hagal(umani: int) -> Array:
 				continue
 			for k in hu.get("n", 1):
 				m.append(i)
-		# Modulo Tecnologia: 4 carte Acquisire Tecnologia, solo nel solitario
-		if blt and umani == 1:
+		# supplemento Rivali: con Ix si tolgono Accettare Contratto/Spedizioni, Raccogliere Sostegno e Sala delle Assemblee
+		if ix:
+			var tolte := []
+			for k in m.size():
+				if DatiUp.HAGAL[m[k]]["c"] in ["contratto_sped", "sostegno", "assemblea"]:
+					tolte.append(m[k])
+			for t in tolte:
+				m.erase(t)
+			for i in DatiIx.HAGAL.size():
+				var h: Dictionary = DatiIx.HAGAL[i]
+				if h.has("g") and h["g"] != umani:
+					continue
+				if h.get("alt", "") == "viaggi":
+					continue
+				for k in h.get("n", 1):
+					m.append(100 + i)
+		# con Immortalità nel solitario: una Stazione di Ricerca in meno e le 4 carte di Immortalità
+		if imm and umani == 1:
+			for k in m.size():
+				if m[k] < 100 and DatiUp.HAGAL[m[k]]["c"] == "stazione":
+					m.remove_at(k)
+					break
+			for i in DatiImm.HAGAL.size():
+				m.append(200 + i)
+		# Modulo Tecnologia: 4 carte Acquisire Tecnologia, solo nel solitario e non con Ix intera
+		if blt and umani == 1 and not ix:
 			for k in 4:
 				m.append(301)
 		return m
@@ -558,3 +693,46 @@ static func mazzo_hagal(umani: int) -> Array:
 		for k in 4:
 			m.append(301)
 	return m
+
+## Posti di osservazione di Uprising, con quelli che aggiungono le espansioni
+static var _posti_cache := {}
+static func posti() -> Dictionary:
+	var k := "%s%s" % [ix, tuek]
+	if _posti_cache.has(k):
+		return _posti_cache[k]
+	var p := {}
+	for id in DatiUp.POSTI:
+		if ix and id in ["p_land2", "p_choam"]:
+			continue
+		p[id] = DatiUp.POSTI[id]
+	if ix:
+		p.merge(DatiUp.POSTI_IX)
+	if tuek:
+		p.merge(DatiUp.POSTO_TUEK)
+	_posti_cache[k] = p
+	return p
+
+static func ordine_posti() -> Array:
+	return posti().keys()
+
+## Contratti della CHOAM: quelli di Uprising, quelli per Ascesa di Ix e quelli di Bloodlines
+static func contratto(k: String) -> Dictionary:
+	if DatiUp.CONTRATTI.has(k):
+		return DatiUp.CONTRATTI[k]
+	if DatiUp.CONTRATTI_IX.has(k):
+		return DatiUp.CONTRATTI_IX[k]
+	return DatiBl.CONTRATTI_UP.get(k, {})
+
+static func file_contratto(k: String) -> String:
+	if DatiBl.CONTRATTI_UP.has(k):
+		return "res://assets/img/bl/%s.webp" % DatiBl.CONTRATTI_UP[k]["f"]
+	return "res://assets/img/up/%s.webp" % contratto(k).get("f", "")
+
+## Rivali di Uprising, con quelli di Bloodlines se l'espansione è in gioco
+static func ordine_rivali_up() -> Array:
+	var l: Array = DatiUp.ORDINE_RIVALI.duplicate()
+	if bl:
+		for id in DatiBl.RIVALI_UP:
+			if blt or not DatiBl.RIVALI_UP[id].get("tecnologia", false):
+				l.append(id)
+	return l

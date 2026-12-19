@@ -269,3 +269,111 @@ NOAUTO
 1|<{430}La Spezia Deve Scorrere
 # c_forniture
 0|<{520}CONSEGNARE RIFORNIMENTI
+# blArrakisObserver
+@18,55,155,72 c:11|<GILDA SPAZIALE
+@80,452,272,473 s:13|{200}Se hai scartato una
+@80,474,272,496 s:13|{200}carta della Gilda:
+@105,528,180,549 c:13|—E—
+# blChoamDemands
+@18,55,155,72 c:11|<GILDA SPAZIALE
+@40,418,375,442 s:14|{330}Completa uno dei tuoi contratti.
+# blCorruptBureaucrat
+@18,55,155,72 c:11|<GILDA SPAZIALE
+@28,460,308,485 s:14|{270}Se hai richiamato una Spia:
+# blDeliveryLogistics
+@18,55,155,72 c:11|<GILDA SPAZIALE
+@45,418,370,439 s:16|Ha le icone Agente di tutti
+@65,440,347,460 s:16|i tuoi contratti non completati.
+@158,515,225,537 c:13|—OPPURE—
+# blMercantileAffairs
+@40,418,278,439 s:13|{235}Se hai completato
+@40,439,278,459 s:13|{235}un contratto nel turno:
+# blHolyWar
+@50,404,365,425 s:12|{330}Ogni avversario perde una truppa.
+@36,426,379,448 s:12|{330}Ogni avversario che spia la casella
+@50,449,365,470 s:12|{330}dove hai inviato un Agente in questo
+@50,471,365,491 s:12|{330}turno deve spostare quella Spia.
+@163,526,232,548 c:13|—E—
+@240,519,312,540 c:15|Legame
+@240,540,312,561 c:15|Fremen:
+# blPointingTheWay
+@73,406,297,427 s:16|Se hai uno o più vermi
+@60,427,315,448 s:16|delle sabbie nel Conflitto:
+# i_blFalseOrders
+NOAUTO
+@40,228,465,264 c:24|{430}Ogni avversario che spia
+@40,268,465,302 c:24|{430}la casella dove hai inviato
+@40,306,465,342 c:24|{430}un Agente in questo turno
+@40,344,465,380 c:24|{430}deve spostare
+@40,382,465,414 c:24|{430}quella Spia.
+@50,434,286,476 c:24|>Poi piazzi
+@340,434,430,476 c:24|<su
+@120,478,390,512 c:24|quella casella.
+# i_blGraspArrakis
+NOAUTO
+@95,383,410,417 c:24|{400}Gira due tue carte
+@40,423,463,457 c:24|{430}Conflitto scoperte
+# i_blCoerciveNegotiation
+NOAUTO
+@25,228,480,264 c:24|{440}Quando schieri tre o
+@25,268,480,302 c:24|{440}più unità nel Conflitto
+@25,306,480,340 c:24|{440}in un solo turno:
+@25,400,480,434 c:24|{440}Rivela tre contratti
+@25,438,480,472 c:24|{440}dalla riserva.
+@25,475,480,509 c:24|{440}Prendine uno ed elimina
+@25,513,480,547 c:24|{440}gli altri due.
+# skirmishBl
+@92,32,168,78 c:30|<1°
+@92,323,168,368 c:30|<2°
+@92,553,168,598 c:30|<3°
+# stormsInTheSouth
+@92,32,168,78 c:30|<1°
+@92,323,168,368 c:30|<2°
+@92,553,168,598 c:30|<3°
+# l_hasimir
+NOAUTO
+@38,46,206,82 c:24|<CONTE
+3+4|<CASA FENRING
+5|<{440}ASSASSINO
+6|<{400}COLLEGAMENTO CORRINO
+7|<{430}Puoi eliminare una carta che hai in gioco.
+8|<Ogni volta che elimini una carta:
+@858,688,950,709 c:13|—OPPURE—
+@876,726,908,750 c:16|<su
+# l_mohiam
+NOAUTO
+3|<{440}CLANDESTINA
+4|<{400}ASCOLTATORI
+@108,660,446,691 c:15|>{336}Ogni carta che giochi ha l'icona
+@497,660,565,691 c:16|<.
+6|<Quando puoi richiamare una Spia per
+7|<raccogliere informazioni, devi farlo.
+@733,697,774,724 c:16|<su
+@846,699,956,721 c:14|—OPPURE—
+# l_lietBl
+NOAUTO
+2|<{440}PLANETOLOGO DI ARRAKIS
+3|<{400}GIUDICE DEL CAMBIAMENTO
+4|<{360}Ignori il requisito di influenza del
+6|<Sietch Tabr.
+5|<{430}Se in questo turno hai inviato un Agente su...
+@108,707,400,727 c:15|<Non evochi vermi delle sabbie.
+@108,730,450,752 c:15|<Per ognuno, invece:
+@108,754,585,773 c:12|<(Anche se il Conflitto è protetto dal Muro Scudo.)
+@880,697,1012,722 c:15|<2 Influenza:
+# r_blDuncan
+@186,333,302,350 c:10|{120}Se Duncan ha un
+@186,351,302,368 c:10|{120}Maestro di Scherma:
+# r_blKota
+T|
+@44,24,282,54 c:22|<KOTA ODAX DI IX
+# r_blPiter
+@150,326,209,346 c:9|—E—
+1|{90}Se Piter ha
+2|{90}un'Alleanza:
+# r_blFenring
+@60,246,268,268 c:14|>All'inizio della partita:
+# r_blChani
+@176,376,229,392 c:10|>Prende
+@257,376,310,392 c:10|<spezia
+3|da ogni avversario.
