@@ -4,6 +4,9 @@ func _init():
 	var args := OS.get_cmdline_user_args()
 	var n := int(args[0]) if args.size() > 0 else 4
 	var up := args.size() > 1 and args[1] == "up"
+	for a in args.slice(1):
+		if "=" in a:
+			IA.W[a.split("=")[0]] = float(a.split("=")[1])
 	var vinte := 0
 	var errori := 0
 	for p in n:
