@@ -386,6 +386,70 @@ func _disco(pos: Vector3, col: Color, raggio := 0.2, alto := 0.1) -> MeshInstanc
 	pezzi.add_child(m)
 	return m
 
+## Gettone di cartone con la sua immagine (sagoma presa dalla trasparenza): più strati per lo spessore
+var mat_img := {}
+func _mat_img(percorso: String, scuro := 0.0) -> StandardMaterial3D:
+	var k := "%s|%.2f" % [percorso, scuro]
+	if not mat_img.has(k):
+		var mt := StandardMaterial3D.new()
+		mt.albedo_texture = UI.img(percorso)
+		mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		mt.alpha_scissor_threshold = 0.5
+		mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var v := 0.9 * (1.0 - scuro)
+		mt.albedo_color = Color(v, v * 0.97, v * 0.93)
+		mat_img[k] = mt
+	return mat_img[k]
+
+func _gettone(pos: Vector3, percorso: String, larg: float, prof: float, rot := 0.0, spess := 0.07, specchio := false) -> void:
+	var strati := 4
+	for k in strati + 1:
+		var q := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(larg, prof)
+		q.mesh = pm
+		# gli strati sotto sono più scuri: fanno da bordo del cartone
+		q.material_override = _mat_img(percorso, 0.0 if k == strati else 0.55)
+		q.position = pos + Vector3(0, 0.012 + spess * float(k) / strati, 0)
+		q.rotation_degrees = Vector3(0, rot, 0)
+		if specchio:
+			q.scale = Vector3(1, 1, -1)
+		pezzi.add_child(q)
+
+## Gettone rotondo: bordo di cartone nel colore dato e immagine sopra
+func _gettone_tondo(pos: Vector3, percorso: String, raggio: float, bordo: Color, spess := 0.08) -> void:
+	_disco(pos, bordo, raggio, spess)
+	var q := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(raggio * 2.0, raggio * 2.0)
+	q.mesh = pm
+	q.material_override = _mat_img(percorso)
+	q.position = pos + Vector3(0, spess + 0.006, 0)
+	pezzi.add_child(q)
+
+## Segnalino del Combattimento sulla pista della forza (fuori dal Conflitto resta sullo 0)
+func _segnalino_forza(g: Dictionary, colore: String, dx: float, zero: Array, uno: Array, passo: float, riga: float, vermi := 0) -> void:
+	var f := 0
+	if int(g["conf"]) + int(g.get("cor_conf", 0)) + vermi > 0:
+		f = int(g["conf"]) * 2 + int(g.get("cor_conf", 0)) * 3 + vermi * 3 + int(g["spade"])
+	var pf: Vector3
+	if f <= 0:
+		pf = p3(zero) + Vector3(dx * 0.8, 0, 0)
+	else:
+		var r: int = (f - 1) % 20
+		pf = p3([uno[0] + (r % 10) * passo, uno[1] + int(r / 10) * riga]) + Vector3(dx * 0.5, 0, 0)
+	var col: Color = Dati.COL_GIOCATORE[colore]
+	_gettone_tondo(pf + Vector3(0, 0.02 if f <= 20 else 0.12, 0), "res://assets/img/segnalini/forza_%s.webp" % colore, 0.3, col.darkened(0.35), 0.09 if f <= 20 else 0.2)
+	if f > 20:
+		_scritta(pf + Vector3(0, 0.34, 0.42), "+%d" % (int((f - 1) / 20) * 20), Color(1, 0.9, 0.7), 0.005)
+
+## Gettone dell'Alleanza sulla sua casella del tracciato: libero, oppure con l'anello del colore di chi lo ha
+func _gettone_alleanza(pos: Vector3, f: String, chi: int, col: Array) -> void:
+	if chi >= 0:
+		_disco(pos, col[chi], 0.43, 0.06)
+	_gettone_tondo(pos + Vector3(0, 0.06 if chi >= 0 else 0.0, 0), "res://assets/img/segnalini/alleanza_%s.webp" % f, 0.34, Color(0.2, 0.2, 0.22), 0.07)
+
 func _scritta(pos: Vector3, testo: String, col := Color.WHITE, px := 0.012) -> void:
 	# scritta stesa sul tabellone, non gira verso la camera
 	var l := Label3D.new()
@@ -499,8 +563,7 @@ func aggiorna(stato: Dictionary) -> void:
 		for f in Dati.FAZIONI:
 			var b: Array = Dati.POS_INFLUENZA[f]
 			_cubo(p3([b[0], b[1] - g["infl"][f] * Dati.PASSO_INFLUENZA]) + Vector3(dx, 0, 0), col[gi], 0.24)
-			if S["alleanze"][f] == gi:
-				_disco(p3([b[0] + 0.035, b[1] - 6.6 * Dati.PASSO_INFLUENZA]), col[gi], 0.3, 0.08)
+
 			# Fiutaveleni di Tessia Vernius, al livello 2 del tracciato finché non viene raggiunto
 			if f in g.get("fiuta", []):
 				var pf := p3([b[0] + 0.03, b[1] - 2 * Dati.PASSO_INFLUENZA])
@@ -518,6 +581,11 @@ func aggiorna(stato: Dictionary) -> void:
 			_soldato(pc + Vector3((k % 4 - 1.5) * 0.4, 0, (int(k / 4) - 0.5) * 0.4), col[gi].lightened(0.12))
 		if g["consiglio"]:
 			_disco(p3(DatiIx.POS_CONSIGLIO[gi] if con_ix else Dati.POS_CONSIGLIO[gi]), col[gi], 0.2, 0.14)
+		if g["tipo"] != "hagal" or int(g["conf"]) + int(g.get("cor_conf", 0)) > 0:
+			_segnalino_forza(g, g["colore"], dx, Dati.POS_FORZA0, Dati.POS_FORZA1, Dati.PASSO_FORZA, Dati.RIGA_FORZA)
+	for f in Dati.FAZIONI:
+		var b: Array = Dati.POS_INFLUENZA[f]
+		_gettone_alleanza(p3([b[0] + 0.035, b[1] - 6.6 * Dati.PASSO_INFLUENZA]), f, S["alleanze"][f], col)
 	if con_ix:
 		_pezzi_ix(G, col)
 	if con_ix or con_amb:
@@ -692,25 +760,9 @@ func _aggiorna_up() -> void:
 			_disco(p3(DatiUp.POS_BONUS[c]) + Vector3(0, k * 0.1, 0), Color(0.93, 0.42, 0.08), 0.24, 0.09)
 		if n > 0:
 			_scritta(p3(DatiUp.POS_BONUS[c], 0.02) + Vector3(0.62, 0, 0), "+%d" % n, Color(1, 0.85, 0.5))
-	# Muro Scudo
+	# Muro Scudo: il gettone sulle rocce del tabellone finché non viene fatto saltare
 	if S["muro"]:
-		var mu := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(1.1, 0.32, 0.42)
-		mu.mesh = bm
-		mu.material_override = _mat(Color(0.55, 0.45, 0.34), 0.95)
-		mu.position = p3(DatiUp.POS_MURO, 0.16)
-		mu.rotation_degrees = Vector3(0, 18, 0)
-		pezzi.add_child(mu)
-		for k in 3:
-			var cr := MeshInstance3D.new()
-			var pm := PrismMesh.new()
-			pm.size = Vector3(0.34, 0.3, 0.4)
-			cr.mesh = pm
-			cr.material_override = _mat(Color(0.5, 0.41, 0.31), 0.95)
-			cr.position = p3(DatiUp.POS_MURO, 0.47) + Vector3((k - 1) * 0.34, 0, (1 - k) * 0.11)
-			cr.rotation_degrees = Vector3(0, 18, 0)
-			pezzi.add_child(cr)
+		_gettone(p3([0.679, 0.457]), "res://assets/img/segnalini/muro.webp", 1.85, 1.85, 0.0, 0.09)
 	# contratti scoperti della CHOAM
 	for k in S["contratti_fila"].size():
 		var q := MeshInstance3D.new()
@@ -736,8 +788,7 @@ func _aggiorna_up() -> void:
 		for f in Dati.FAZIONI:
 			var b: Array = DatiUp.POS_INFLUENZA[f]
 			_cubo(p3([b[0], b[1] - DatiUp.DELTA_INFL[min(g["infl"][f], 6)]]) + Vector3(dx, 0, 0), col[gi], 0.24)
-			if S["alleanze"][f] == gi:
-				_disco(p3([b[0] + 0.03, b[1] - 0.205]), col[gi], 0.3, 0.08)
+
 		_disco(p3([DatiUp.POS_PV0[0], DatiUp.POS_PV0[1] - min(g["pv"], 12) * DatiUp.PASSO_PV]) + Vector3(dx * 0.9, 0, 0), col[gi], 0.15, 0.2)
 		var pg := p3(DatiUp.POS_GUARNIGIONI[gi])
 		for k in g["guarn"]:
@@ -745,9 +796,10 @@ func _aggiorna_up() -> void:
 		if g["guarn"] > 0:
 			_scritta(pg + Vector3(0, 0.02, 1.0), str(g["guarn"]), col[gi].lightened(0.45), 0.01)
 		if g["uncini"]:
-			var pu := p3(DatiUp.POS_UNCINI[gi])
-			_disco(pu, Color(0.75, 0.6, 0.3), 0.3, 0.06)
-			_disco(pu + Vector3(0, 0.06, 0), col[gi], 0.14, 0.05)
+			# come la sagoma stampata: asta verticale, gancio verso l'interno (sopra nei posti alti, sotto in quelli bassi)
+			var alto: bool = gi < 2
+			var sinistra: bool = gi % 2 == 0
+			_gettone(p3(DatiUp.POS_UNCINI[gi]), "res://assets/img/segnalini/uncino.webp", 1.0, 0.7, 90.0 if alto else -90.0, 0.06, alto == sinistra)
 		var pc := p3(DatiUp.POS_CAMPO[gi])
 		for k in g["conf"]:
 			_soldato(pc + Vector3((k % 4 - 1.5) * 0.4, 0, (int(k / 4) - 0.5) * 0.4), col[gi].lightened(0.12))
@@ -755,11 +807,7 @@ func _aggiorna_up() -> void:
 			_verme(pc + Vector3(-0.9 + k * 0.9, 0, 0.9), col[gi])
 		if g["consiglio"]:
 			_disco(p3(DatiUp.POS_CONSIGLIO[gi]), col[gi], 0.2, 0.14)
-		# segnalino del Combattimento sulla sua pista
-		var f: int = 0
-		if int(g["conf"]) + int(g["vermi"]) > 0:
-			f = int(g["conf"]) * 2 + int(g["vermi"]) * 3 + int(g["spade"])
-		if f > 0:
-			var r: int = (f - 1) % 20
-			var pf := p3([DatiUp.POS_FORZA1[0] + (r % 10) * DatiUp.PASSO_FORZA, DatiUp.POS_FORZA1[1] + int(r / 10) * DatiUp.RIGA_FORZA])
-			_disco(pf + Vector3(dx * 0.5, 0, 0), col[gi], 0.2, 0.12 if f <= 20 else 0.24)
+		_segnalino_forza(g, g["colore"], dx, DatiUp.POS_FORZA0, DatiUp.POS_FORZA1, DatiUp.PASSO_FORZA, DatiUp.RIGA_FORZA, int(g["vermi"]))
+	for f in Dati.FAZIONI:
+		var b: Array = DatiUp.POS_INFLUENZA[f]
+		_gettone_alleanza(p3([b[0] + 0.03, b[1] - 0.205]), f, S["alleanze"][f], col)

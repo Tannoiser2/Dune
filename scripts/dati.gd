@@ -57,7 +57,10 @@ const POS_INFLUENZA := {"imp": [0.069, 0.234], "gilda": [0.069, 0.481], "bg": [0
 const PASSO_INFLUENZA := 0.0325
 const POS_PV0 := [0.962, 0.957]
 const PASSO_PV := 0.0533
-const POS_FORZA0 := [0.521, 0.893]   # indicatore di Combattimento: casella 0
+const POS_FORZA0 := [0.5264, 0.8865]   # indicatore di Combattimento: casella 0
+const POS_FORZA1 := [0.5337, 0.9133]   # casella 1; le caselle 11-20 nella riga sotto
+const PASSO_FORZA := 0.0403
+const RIGA_FORZA := 0.0428
 const POS_CONSIGLIO := [[0.412, 0.062], [0.445, 0.062], [0.522, 0.062], [0.555, 0.062]]
 
 ## Carte Impero (67 + mazzo). n = copie, img = indice dell'immagine
