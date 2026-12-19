@@ -11,6 +11,10 @@ var tavolo: Tavolo
 var strato_gioco: Control
 var strato_menu: Control
 var strato_dialogo: Control
+## commenti dei giocatori IA (li calcola chi ospita) e fumetto sullo schermo
+var cronaca: Cronaca = null
+var fumetto: PanelContainer = null
+var ultimo_fumetto := ""
 var pannello_giu: PanelContainer
 var box_destra: VBoxContainer
 var box_fila: HBoxContainer
@@ -799,6 +803,8 @@ func _azione_remota(e: Dictionary) -> void:
 	if remoti.get(int(att["g"]), "") != uid:
 		return
 	var a = Motore._interi(p.get("a", {}))
+	if a is Dictionary and cronaca != null:
+		cronaca.prima_mossa(m, a)
 	if a is Dictionary and m.fai(a):
 		_dopo_mossa()
 
@@ -828,6 +834,11 @@ func _avvia(cfg: Dictionary) -> void:
 		cfg["blt"] = scelte["bl"] and scelte["blt"]
 	if not cfg.has("traguardo"):
 		cfg["traguardo"] = scelte["trag"] if scelte["trag"] != 12 or cfg.get("ix", false) else 10
+	var usati := []
+	for gg in cfg.get("giocatori", []):
+		if gg.get("ia", false) and str(gg.get("stile", "")) == "":
+			gg["stile"] = Cronaca.stile_a_caso(usati)
+		usati.append(str(gg.get("stile", "")))
 	m = Motore.nuova(cfg)
 	codice_salva = ""
 	for k in 6:
@@ -867,6 +878,8 @@ func _entra_in_gioco() -> void:
 	tavolo.offset_bottom = -alt
 	pannello_giu.offset_top = -alt
 	tavolo.imposta_2d(tv)
+	cronaca = null if ospite else Cronaca.new()
+	ultimo_fumetto = ""
 	_dopo_mossa()
 
 func _salva() -> void:
@@ -882,6 +895,8 @@ func _salva() -> void:
 		rete.salva_campionato(codice_salva, j)
 
 func _dopo_mossa() -> void:
+	if cronaca != null and not ospite:
+		cronaca.dopo(m)
 	contatore += 1
 	carta_scelta = -1
 	carta_innesto = -1
@@ -957,6 +972,51 @@ func _ridisegna() -> void:
 	_disegna_mano()
 	if not tieni_finestra:
 		_disegna_dialogo()
+	_controlla_fumetto()
+
+## Mostra per qualche secondo l'ultima frase detta da un giocatore IA
+func _controlla_fumetto() -> void:
+	var l: Array = m.S["log"]
+	var riga := ""
+	for k in range(l.size() - 1, max(-1, l.size() - 8), -1):
+		if ": «" in str(l[k]):
+			riga = str(l[k])
+			break
+	if riga == "" or riga == ultimo_fumetto:
+		return
+	var prima := ultimo_fumetto == "" and contatore > 3 and not ospite
+	ultimo_fumetto = riga
+	if prima:
+		return
+	if fumetto != null and is_instance_valid(fumetto):
+		fumetto.queue_free()
+	var chi := riga.substr(0, riga.find(": «"))
+	var frase := riga.substr(riga.find(": «") + 2)
+	fumetto = UI.pannello(Color(0.1, 0.07, 0.04, 0.94), UI.ORO, 12)
+	fumetto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fumetto.add_child(v)
+	var col := UI.ORO
+	for g in m.S["G"]:
+		if g["nome"] == chi:
+			col = Dati.COL_GIOCATORE.get(g["colore"], UI.ORO).lightened(0.25)
+	var t := UI.testo(chi, 18, col, true)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(t)
+	var largo: float = clamp(tavolo.size.x - 60.0, 300.0, 620.0)
+	var p := UI.paragrafo(frase, largo, 20, UI.SABBIA)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(p)
+	strato_gioco.add_child(fumetto)
+	fumetto.position = Vector2(tavolo.position.x + (tavolo.size.x - largo - 28.0) * 0.5, tavolo.position.y + 12.0)
+	var tw := fumetto.create_tween()
+	fumetto.modulate.a = 0.0
+	tw.tween_property(fumetto, "modulate:a", 1.0, 0.25)
+	tw.tween_interval(4.5 + frase.length() * 0.03)
+	tw.tween_property(fumetto, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(fumetto.queue_free)
 
 func _disegna_fila() -> void:
 	UI.svuota(box_fila)
@@ -1157,7 +1217,7 @@ func _disegna_destra() -> void:
 	vd.add_theme_constant_override("separation", 1)
 	pd.add_child(vd)
 	for t in righe:
-		vd.add_child(UI.paragrafo(t, larg - 30, 15, UI.GRIGIO))
+		vd.add_child(UI.paragrafo(t, larg - 30, 15, UI.ORO if ": «" in str(t) else UI.GRIGIO))
 	box_destra.add_child(pd)
 	var rb := HBoxContainer.new()
 	rb.add_theme_constant_override("separation", 6)
@@ -1431,6 +1491,8 @@ func _fai(a: Dictionary) -> void:
 		rete.azione("mossa", {"n": contatore, "a": a})
 		lab_messaggio.text = "Mossa inviata..."
 		return
+	if cronaca != null:
+		cronaca.prima_mossa(m, a)
 	if m.fai(a):
 		_dopo_mossa()
 	else:

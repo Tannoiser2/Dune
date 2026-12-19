@@ -98,6 +98,7 @@ func _prepara(cfg: Dictionary) -> void:
 	for u in lista_umani:
 		S["G"].append(_nuovo_giocatore(u.get("nome", "Giocatore %d" % (i + 1)), "umano", u.get("leader", "paul"), Dati.COLORI[i]))
 		S["G"][i]["ia"] = u.get("ia", false)
+		S["G"][i]["stile"] = u.get("stile", "")
 		i += 1
 	var diff: Dictionary = Dati.DIFFICOLTA.get(S["difficolta"], Dati.DIFFICOLTA["mercenario"])
 	if modo == "solitario":

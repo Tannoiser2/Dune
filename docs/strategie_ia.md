@@ -23,3 +23,9 @@ Prove (partite automatiche, IA al posto del giocatore contro i due Rivali):
 - Rivali Sardaukar (veterano): circa 4 PV dietro al Rivale migliore in media, nel gioco base e in Uprising; in Uprising vince circa una partita su otto.
 - Rivali Mercenario (novizio) in Uprising: circa 2,4 PV dietro in media, vince una partita su quattro.
 - La prima versione sembrava più forte (metà delle partite vinte nel gioco base) solo perché, provando le mosse, conosceva l'ordine delle carte della Casa di Hagal e dei mazzi: ora non le vede più.
+
+Danno agli avversari e strategia intuita (dicembre 2026):
+- La valutazione di una posizione toglie il valore degli avversari (peso 0,3), pesato di più per chi è avanti di punti e quasi il doppio per chi è a 2 punti dal traguardo.
+- Per ogni avversario l'IA legge dal diario che cosa ha fatto finora (Conflitti vinti e truppe schierate, influenza concentrata su una Fazione, risorse accumulate, carte comprate, spie e vermi) e dà più peso alla parte della posizione su cui punta: così sceglie volentieri la mossa che gli rovina la strategia (occupare la casella che gli serve, contendergli l'Alleanza, batterlo nel Conflitto).
+- Anche le carte Conflitto future si rimescolano nelle copie: l'IA non sa quali usciranno.
+- Guardare più round avanti è stato provato (fino alla fine del round successivo, con valori intermedi pesati): in 12 partite fra 3 IA la versione che guarda più lontano ha fatto peggio (3 vittorie su 12 e 0,4 PV in meno della media) perché nello stesso tempo prova meno mosse e le previsioni lontane sono troppo incerte. Resta spenta (`giri` = 1 in `IA.W`); il danno agli avversari invece resta acceso (risultato pari, ma gioca in modo più interattivo).

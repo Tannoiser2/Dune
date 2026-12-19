@@ -50,5 +50,10 @@ func _giro() -> void:
 	while Time.get_ticks_msec() - t0 < 8000 and main.m.S["round"] < 3:
 		await create_timer(0.5).timeout
 	await scatta("5_partita")
+	t0 = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 20000 and not (main.fumetto != null and is_instance_valid(main.fumetto) and main.fumetto.modulate.a > 0.95):
+		await create_timer(0.1).timeout
+	await scatta("6_commento")
+	print("fumetto: ", main.ultimo_fumetto)
 	print("round raggiunto ", main.m.S["round"], " mosse ", main.contatore)
 	quit()
